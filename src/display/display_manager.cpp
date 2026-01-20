@@ -2,7 +2,7 @@
  * TikiRemote Display Manager Implementation
  * 
  * E-Paper display driver for CrowPanel 5.79" with LVGL 9
- * Phase 6: Uses EEZ-generated UI
+ * Phase 7: Extended Instrument Display
  */
 
 #include "display_manager.h"

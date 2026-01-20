@@ -1,7 +1,7 @@
 /*
  * TikiRemote - Marine Instrument Display
  * 
- * Phase 6: Marine Instrument UI
+ * Phase 7: Extended Instrument Display
  * 
  * Main entry point with modular architecture.
  * - WiFi is handled by WiFiManager module.

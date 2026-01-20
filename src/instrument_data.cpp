@@ -2,7 +2,7 @@
  * TikiRemote Instrument Data Handler Implementation
  * 
  * Converts SignalK data to display units and updates LVGL UI elements
- * Phase 6: Marine Instrument UI
+ * Phase 7: Extended Instrument Display
  */
 
 #include "instrument_data.h"
@@ -174,16 +174,75 @@ void instrumentDataUpdateUI() {
             }
         }
         
+        // ====================================================================
+        // Phase 7: Update Extended Display (Depth, COG, Heading, Status)
+        // ====================================================================
+        
+        // Depth display
+        if (_instrument_data.depth_valid) {
+            if (objects.ui_depth != nullptr) {
+                char depth_str[8];
+                snprintf(depth_str, sizeof(depth_str), "%5.1f", _instrument_data.depth_meters);
+                lv_label_set_text(objects.ui_depth, depth_str);
+                ui_changed = true;
+            }
+        }
+        
+        // COG display
+        if (_instrument_data.nav_valid) {
+            if (objects.ui_cog != nullptr) {
+                char cog_str[8];
+                snprintf(cog_str, sizeof(cog_str), "%03.0f°", _instrument_data.cog_degrees);
+                lv_label_set_text(objects.ui_cog, cog_str);
+                ui_changed = true;
+            }
+            
+            // Heading display
+            if (objects.ui_heading != nullptr) {
+                char hdg_str[8];
+                snprintf(hdg_str, sizeof(hdg_str), "%03.0f°", _instrument_data.heading_degrees);
+                lv_label_set_text(objects.ui_heading, hdg_str);
+                ui_changed = true;
+            }
+        }
+        
+        // Status indicator (data staleness)
+        if (objects.ui_status != nullptr) {
+            unsigned long age = millis() - _instrument_data.last_update;
+            bool any_valid = _instrument_data.wind_valid || _instrument_data.nav_valid || _instrument_data.depth_valid;
+            
+            if (!any_valid || _instrument_data.last_update == 0) {
+                // No data received yet
+                lv_label_set_text(objects.ui_status, "NO DATA");
+                lv_obj_set_style_text_color(objects.ui_status, lv_color_hex(0xffcc0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+            } else if (age > 30000) {
+                // Data is stale (>30 seconds old)
+                lv_label_set_text(objects.ui_status, "STALE");
+                lv_obj_set_style_text_color(objects.ui_status, lv_color_hex(0xffcc0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+            } else if (age > 10000) {
+                // Data is getting old (>10 seconds)
+                lv_label_set_text(objects.ui_status, "OLD");
+                lv_obj_set_style_text_color(objects.ui_status, lv_color_hex(0xffcc8800), LV_PART_MAIN | LV_STATE_DEFAULT);
+            } else {
+                // Data is fresh
+                lv_label_set_text(objects.ui_status, "LIVE");
+                lv_obj_set_style_text_color(objects.ui_status, lv_color_hex(0xff008800), LV_PART_MAIN | LV_STATE_DEFAULT);
+            }
+        }
+        
         xSemaphoreGive(_data_mutex);
         
         // Log periodically (every 5 seconds)
         unsigned long now = millis();
         if (ui_changed && now - _last_ui_update > 5000) {
             _last_ui_update = now;
-            Serial.printf("[INSTRUMENTS] UI Updated - AWS: %.1f kt, AWA: %.0f°, SOG: %.1f kt\n",
+            Serial.printf("[INSTRUMENTS] AWS: %.1f kt, AWA: %.0f°, SOG: %.1f kt, COG: %.0f°, HDG: %.0f°, Depth: %.1f m\n",
                 _instrument_data.aws_knots, 
                 _instrument_data.awa_degrees,
-                _instrument_data.sog_knots);
+                _instrument_data.sog_knots,
+                _instrument_data.cog_degrees,
+                _instrument_data.heading_degrees,
+                _instrument_data.depth_meters);
         }
     }
 }

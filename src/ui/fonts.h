@@ -7,7 +7,11 @@
 extern "C" {
 #endif
 
+extern const lv_font_t ui_font_oswald_bold;
 extern const lv_font_t ui_font_oswald_bold125;
+extern const lv_font_t ui_font_oswald14_semi_bold;
+extern const lv_font_t ui_font_oswald36_semi_bold;
+extern const lv_font_t ui_font_oswald48_semi_bold;
 extern const lv_font_t ui_font_oswald85_semi_bold;
 
 
