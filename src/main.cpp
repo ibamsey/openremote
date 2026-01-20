@@ -1,12 +1,13 @@
 /*
  * TikiRemote - Marine Instrument Display
  * 
- * Phase 5: SignalK Integration
+ * Phase 6: Marine Instrument UI
  * 
  * Main entry point with modular architecture.
  * - WiFi is handled by WiFiManager module.
  * - Display is handled by DisplayManager module.
  * - SignalK is handled by SignalKClient module.
+ * - Instrument data display is handled by InstrumentData module.
  */
 
 #include <Arduino.h>
@@ -14,6 +15,7 @@
 #include "wifi_manager.h"
 #include "display_manager.h"
 #include "signalk_client.h"
+#include "instrument_data.h"
 
 // ============================================================================
 // Global Instances
@@ -89,6 +91,9 @@ void onDisplayFlushComplete() {
 // ============================================================================
 
 void onSignalKData(const String& path, const SignalKValue& value) {
+    // Route data to instrument handler for UI updates
+    instrumentDataHandleSignalK(path, value);
+    
     // Log received data (can be disabled for production)
 #if DEBUG_SIGNALK
     if (!value.is_string) {
@@ -104,6 +109,8 @@ void onSignalKStateChange(SignalKState state, const String& message) {
             break;
         case SK_DISCONNECTED:
             Serial.println("✗ SignalK Disconnected");
+            // Invalidate instrument data when disconnected
+            instrumentDataInvalidate();
             break;
         case SK_RECONNECTING:
             Serial.println("⟳ SignalK Reconnecting...");
@@ -128,7 +135,7 @@ void setup() {
     
     Serial.println("\n========================================");
     Serial.println("  TikiRemote - Marine Instrument Display");
-    Serial.println("  Phase 5: SignalK Integration");
+    Serial.println("  Phase 6: Marine Instrument UI");
     Serial.println("========================================\n");
     
     Serial.printf("Free Heap: %d bytes\n", ESP.getFreeHeap());
@@ -149,6 +156,9 @@ void setup() {
     } else {
         Serial.println("[INIT] WARNING: Display initialization failed");
     }
+    
+    // Initialize instrument data handler
+    instrumentDataInit();
     
     Serial.printf("Free Heap after display: %d bytes\n\n", ESP.getFreeHeap());
     
@@ -203,7 +213,7 @@ void setup() {
 void loop() {
     static unsigned long last_status = 0;
     static unsigned long last_display_refresh = 0;
-    static unsigned long last_signalk_status = 0;
+    static unsigned long last_ui_update = 0;
     unsigned long now = millis();
     
     // Handle WiFi (reconnection, status checks, RSSI sampling)
@@ -219,29 +229,16 @@ void loop() {
         displayManager.loop();
     }
     
+    // Update instrument UI (every 500ms when connected)
+    if (display_initialized && signalk_initialized && now - last_ui_update >= 500) {
+        last_ui_update = now;
+        instrumentDataUpdateUI();
+    }
+    
     // Periodic display refresh (every DISPLAY_UPDATE_INTERVAL_MS)
     if (display_initialized && now - last_display_refresh >= DISPLAY_UPDATE_INTERVAL_MS) {
         last_display_refresh = now;
         displayManager.refresh();
-    }
-    
-    // Periodic SignalK data summary (every 10 seconds)
-    if (signalk_initialized && signalkClient.isConnected() && now - last_signalk_status >= 10000) {
-        last_signalk_status = now;
-        
-        InstrumentData data = signalkClient.getInstrumentData();
-        if (data.wind_valid || data.nav_valid || data.depth_valid) {
-            Serial.println("[INSTRUMENTS]");
-            if (data.wind_valid) {
-                Serial.printf("  Wind: %.1f kt @ %.0f° (AWS/AWA)\n", data.aws_knots, data.awa_degrees);
-            }
-            if (data.nav_valid) {
-                Serial.printf("  Nav: %.1f kt @ %.0f° (SOG/COG)\n", data.sog_knots, data.cog_degrees);
-            }
-            if (data.depth_valid) {
-                Serial.printf("  Depth: %.1f m\n", data.depth_meters);
-            }
-        }
     }
     
     // Periodic application status (every 30 seconds)
