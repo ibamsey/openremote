@@ -35,9 +35,10 @@
 #define SIGNALK_RECONNECT_MAX_DELAY_MS 30000
 
 // ============================================================================
-// Display Configuration (for future use)
+// Display Configuration
 // ============================================================================
 
+// E-Paper display dimensions (CrowPanel 5.79" GDEY0579T93)
 #define DISPLAY_WIDTH 792
 #define DISPLAY_HEIGHT 272
 #define DISPLAY_UPDATE_INTERVAL_MS 5000
@@ -48,6 +49,10 @@
 #define EPD_RST_PIN 47
 #define EPD_BUSY_PIN 48
 #define EPD_POWER_PIN 7
+
+// LVGL buffer configuration
+// E-paper specific: 1-bit color depth, double buffered for partial updates
+#define LVGL_BUFFER_SIZE ((DISPLAY_WIDTH * DISPLAY_HEIGHT / 8) + 8)
 
 // ============================================================================
 // Debug Configuration
