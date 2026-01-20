@@ -1,0 +1,32 @@
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Build artifacts
+*.o
+*.obj
+*.elf
+*.bin
+*.hex
+*.map
+
+# Backup files (now using git)
+*.backup
+*.bak
+*.phase*_backup
+*.phase*_working
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
