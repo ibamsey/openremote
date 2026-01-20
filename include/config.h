@@ -26,13 +26,28 @@
 #define WIFI_STATUS_CHECK_INTERVAL_MS 10000
 
 // ============================================================================
-// SignalK Configuration (for future use)
+// SignalK Configuration
 // ============================================================================
 
 #define SIGNALK_HOST "10.42.0.1"
 #define SIGNALK_PORT 3000
+#define SIGNALK_PATH "/signalk/v1/stream"
+
+// Connection settings
 #define SIGNALK_RECONNECT_DELAY_MS 2000
 #define SIGNALK_RECONNECT_MAX_DELAY_MS 30000
+#define SIGNALK_MAX_RECONNECT_ATTEMPTS 10
+#define SIGNALK_JSON_BUFFER_SIZE 2048
+
+// Subscription settings
+#define SIGNALK_SUBSCRIPTION_PERIOD_MS 500
+#define SIGNALK_MIN_SUBSCRIPTION_PERIOD_MS 100
+#define SIGNALK_DATA_STALE_THRESHOLD_MS 60000
+
+// Data subscriptions (1 = enabled, 0 = disabled)
+#define SIGNALK_ENABLE_WIND_DATA 1
+#define SIGNALK_ENABLE_NAV_DATA 1
+#define SIGNALK_ENABLE_DEPTH_DATA 1
 
 // ============================================================================
 // Display Configuration
