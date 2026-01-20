@@ -122,6 +122,52 @@ void DisplayManager::_initLVGL() {
                           LVGL_BUFFER_SIZE, LV_DISPLAY_RENDER_MODE_PARTIAL);
     
     Serial.println("[DISPLAY] LVGL initialized with partial rendering");
+    
+    // Create test screen to verify display is working
+    _createTestScreen();
+}
+
+void DisplayManager::_createTestScreen() {
+    Serial.println("[DISPLAY] Creating test screen...");
+    
+    // Get the active screen
+    lv_obj_t* screen = lv_screen_active();
+    
+    // Set screen background to white (for E-paper)
+    lv_obj_set_style_bg_color(screen, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+    
+    // Create main title label
+    lv_obj_t* title = lv_label_create(screen);
+    lv_label_set_text(title, "TikiRemote");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_48, 0);
+    lv_obj_set_style_text_color(title, lv_color_black(), 0);
+    lv_obj_align(title, LV_ALIGN_CENTER, 0, -60);
+    
+    // Create subtitle
+    lv_obj_t* subtitle = lv_label_create(screen);
+    lv_label_set_text(subtitle, "Marine Instrument Display");
+    lv_obj_set_style_text_font(subtitle, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(subtitle, lv_color_black(), 0);
+    lv_obj_align(subtitle, LV_ALIGN_CENTER, 0, 0);
+    
+    // Create status line
+    lv_obj_t* status = lv_label_create(screen);
+    lv_label_set_text(status, "Phase 4: Display OK");
+    lv_obj_set_style_text_font(status, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(status, lv_color_black(), 0);
+    lv_obj_align(status, LV_ALIGN_CENTER, 0, 50);
+    
+    // Create display info at bottom
+    lv_obj_t* info = lv_label_create(screen);
+    char info_text[64];
+    snprintf(info_text, sizeof(info_text), "%dx%d E-Paper | LVGL 9", DISPLAY_WIDTH, DISPLAY_HEIGHT);
+    lv_label_set_text(info, info_text);
+    lv_obj_set_style_text_font(info, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(info, lv_color_black(), 0);
+    lv_obj_align(info, LV_ALIGN_BOTTOM_MID, 0, -20);
+    
+    Serial.println("[DISPLAY] Test screen created");
 }
 
 // ============================================================================

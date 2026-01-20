@@ -86,6 +86,7 @@ private:
     // Internal methods
     void _initHardware();
     void _initLVGL();
+    void _createTestScreen();
     void _setState(DisplayState new_state);
     
     // Static callbacks for LVGL
