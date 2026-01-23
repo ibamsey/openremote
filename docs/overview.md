@@ -1,0 +1,220 @@
+# TikiRemote Documentation Overview
+
+This document provides an index to all project documentation.
+
+## Quick Links
+
+| Document | Purpose |
+|----------|---------|
+| [README.md](../README.md) | Project introduction and quick start |
+| [config.h](../include/config.h) | Configuration reference |
+
+---
+
+## Design Documentation
+
+Technical design documents explaining how the system works.
+
+### [SignalK to Display Dataflow](design/signalk-to-display-dataflow.md)
+
+Complete trace of how marine data flows from the SignalK server to the e-paper display:
+
+- WebSocket connection and JSON parsing
+- Unit conversion (m/s → knots, radians → degrees)
+- Thread-safe data storage
+- LVGL UI element updates
+- Code snippets with line references
+
+---
+
+## Architecture Decision Records (ADRs)
+
+Records of significant architectural decisions and their rationale.
+
+### [ADR-001: WiFi Connection Strategy](adr/001-wifi-connection-strategy.md)
+
+Explains the WiFi design choices:
+
+- Why auto-reconnect is disabled
+- BSSID-locked connections for speed
+- NVS clearing on startup
+- Exponential backoff reconnection
+- Metrics tracking for reliability verification
+
+---
+
+## Phase Plans
+
+Detailed implementation plans for each development phase.
+
+| Phase | Document | Description |
+|-------|----------|-------------|
+| 1 | [phase1_wifi_test.md](plans/phase1_wifi_test.md) | Initial WiFi connection test |
+| 2 | [phase2_wifi_stability.md](plans/phase2_wifi_stability.md) | Reconnection logic and stress testing |
+| 3 | [phase3_app_structure.md](plans/phase3_app_structure.md) | Modular architecture and Git setup |
+| 4 | [phase4_display_integration.md](plans/phase4_display_integration.md) | E-paper display and LVGL integration |
+| 5 | [phase5_signalk_client.md](plans/phase5_signalk_client.md) | SignalK WebSocket client |
+| 6 | [phase6_marine_ui.md](plans/phase6_marine_ui.md) | EEZ-generated UI integration |
+| 7 | [phase7_extended_display.md](plans/phase7_extended_display.md) | Depth, COG, heading display |
+
+### Phase Test Results
+
+- [phase1_test_results.md](plans/phase1_test_results.md) - WiFi stress test outcomes
+
+---
+
+## Code Modules
+
+### WiFi Manager (`src/wifi/wifi_manager.cpp`)
+
+Handles all WiFi connectivity:
+
+- Network scanning and BSSID capture
+- Connection with timeout handling
+- Automatic reconnection state machine
+- Metrics tracking and stress testing
+- Event-driven status callbacks
+
+**Header:** `include/wifi_manager.h`
+
+### Display Manager (`src/display/display_manager.cpp`)
+
+E-paper display and LVGL integration:
+
+- GxEPD2 driver initialization
+- LVGL display buffer management
+- Partial update support
+- Power management
+
+**Header:** `include/display_manager.h`
+
+### SignalK Client (`src/signalk/signalk_client.cpp`)
+
+WebSocket client for SignalK server:
+
+- Native ESP32 WebSocket implementation
+- JSON delta message parsing
+- Path subscription management
+- Thread-safe data caching
+- Automatic reconnection
+
+**Header:** `include/signalk_client.h`
+
+### Instrument Data (`src/instrument_data.cpp`)
+
+SignalK data processing and UI binding:
+
+- Unit conversion (SI → nautical)
+- Mutex-protected data storage
+- LVGL element updates
+- Data staleness detection
+
+**Header:** `include/instrument_data.h`
+
+### UI Screens (`src/ui/`)
+
+EEZ Studio-generated LVGL screens:
+
+- `screens.c` / `screens.h` - Screen layout and objects
+- `fonts.h` - Custom Oswald fonts
+- `styles.c` / `styles.h` - UI styling
+
+### Screen Extensions (`src/user/`)
+
+Custom UI modifications:
+
+- `screen_extensions.c` - Wind angle pointers
+- `screen_extensions.h` - Extension API
+
+---
+
+## Configuration
+
+### Main Configuration (`include/config.h`)
+
+All runtime configuration in one place:
+
+```cpp
+// WiFi
+#define WIFI_SSID "OpenPlotter"
+#define WIFI_PASSWORD "..."
+#define WIFI_HOSTNAME "TikiRemote"
+
+// SignalK
+#define SIGNALK_HOST "10.42.0.1"
+#define SIGNALK_PORT 3000
+
+// Display
+#define DISPLAY_WIDTH 792
+#define DISPLAY_HEIGHT 272
+
+// Debug flags
+#define DEBUG_WIFI 1
+#define DEBUG_SIGNALK 1
+```
+
+### LVGL Configuration (`include/lv_conf.h`)
+
+LVGL library settings:
+
+- Color depth: 1-bit (monochrome)
+- Memory: PSRAM allocation
+- Rendering: Partial updates
+- Fonts: Built-in + custom
+
+### PlatformIO (`platformio.ini`)
+
+Build configuration:
+
+- Platform: ESP32-S3
+- Framework: Arduino
+- Libraries: LVGL, GxEPD2, ArduinoJson
+
+---
+
+## Debugging
+
+### Serial Output
+
+Connect at 115200 baud. Key prefixes:
+
+| Prefix | Module |
+|--------|--------|
+| `[WiFi]` | WiFi manager events |
+| `[SIGNALK]` | SignalK client |
+| `[DISPLAY]` | Display manager |
+| `[INSTRUMENTS]` | Data updates |
+| `[APP]` | Application status |
+| `[SK]` | Raw SignalK values |
+
+### Enabling Debug Output
+
+In `config.h`:
+
+```cpp
+#define DEBUG_WIFI 1      // WiFi events
+#define DEBUG_SIGNALK 1   // SignalK data
+```
+
+### Stress Testing
+
+Enable in `config.h`:
+
+```cpp
+#define ENABLE_WIFI_STRESS_TEST 1
+#define WIFI_STRESS_TEST_CYCLES 10
+```
+
+---
+
+## Version History
+
+| Version | Phase | Date | Description |
+|---------|-------|------|-------------|
+| v0.3.0 | 3 | 2026-01-20 | Modular architecture |
+| v0.4.0 | 4 | 2026-01-20 | Display integration |
+| v0.5.0 | 5 | 2026-01-20 | SignalK client |
+| v0.6.0 | 6 | 2026-01-20 | EEZ UI integration |
+| v0.7.0 | 7 | 2026-01-20 | Extended display |
+
+View with: `git tag` or `git log --oneline`
