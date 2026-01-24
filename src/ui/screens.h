@@ -15,17 +15,11 @@ typedef struct _objects_t {
     lv_obj_t *ui_aws;
     lv_obj_t *obj0;
     lv_obj_t *ui_sog;
+    lv_obj_t *ui_sog_max;
+    lv_obj_t *ui_sog_avg;
     lv_obj_t *obj1;
-    // Phase 7: Extended display elements
-    lv_obj_t *extended_container;
-    lv_obj_t *ui_depth;
-    lv_obj_t *ui_depth_label;
-    lv_obj_t *ui_depth_unit;
-    lv_obj_t *ui_cog;
-    lv_obj_t *ui_cog_label;
-    lv_obj_t *ui_heading;
-    lv_obj_t *ui_heading_label;
-    lv_obj_t *ui_status;
+    lv_obj_t *obj2;
+    lv_obj_t *obj3;
 } objects_t;
 
 extern objects_t objects;

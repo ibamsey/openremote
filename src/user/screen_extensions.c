@@ -1,22 +1,30 @@
 #include "screen_extensions.h"
 #include "../ui/screens.h"
+#include "../ui/fonts.h"
 
-// Dynamic storage for extension widgets
-static lv_obj_t *extension_aws_display = NULL;
+// Custom UI objects (preserved across EEZ regenerations)
+custom_objects_t custom_objects;
+
+// Dynamic storage for wind dial pointers (scale sections)
 static lv_scale_section_t *extension_awd_pointer = NULL;
 static lv_scale_section_t *extension_twd_pointer = NULL;
-static lv_obj_t *extension_center_line = NULL;
 static bool extensions_initialized = false;
+
 /**
  * @brief Custom screen extension implementation for main screen
  * 
- * Add your custom UI elements here. This function is called from main.cpp
- * after UI initialization with the main screen as the parent.
+ * This function sets up programmatic UI elements that can't be created in EEZ Studio,
+ * such as scale section pointers for the wind indicators.
  * 
- * @param main_screen_obj The main screen object where you can add custom elements
+ * NOTE: Most widgets should be created in EEZ Studio, not here.
+ * 
+ * @param main_screen_obj The main screen object (used as parent for any needed elements)
  */
 void custom_screen_main_extensions(lv_obj_t *main_screen_obj) {
     if (extensions_initialized) return;  // Only initialize once
+    
+    // Initialize placeholder
+    custom_objects.placeholder = NULL;
     
     // Fix the angle ranges for the dial and awd_indicator
     lv_scale_set_angle_range(objects.dial, 300);
@@ -70,24 +78,22 @@ void get_object_dimensions(lv_obj_t* obj, lv_coord_t* x, lv_coord_t* y, lv_coord
 }
 
 /**
- * @brief Get the wind angle label widget created by extensions
- * 
- * @return Pointer to the wind angle label widget, or NULL if not created
+ * @brief Get the AWS display widget (placeholder, returns NULL)
  */
 lv_obj_t* get_extension_aws_display(void) {
-    return extension_aws_display;
+    return NULL;  // No longer used - AWS is now an EEZ widget
 }
 
-
-
 /**
- * @brief Get the apperaent wind angle pointer 
- * @return Pointer to the extension indicator segment, or NULL if not created
+ * @brief Get the apparent wind angle pointer (scale section)
  */
 lv_scale_section_t* get_extension_awd_pointer(void) {
     return extension_awd_pointer;
 }
 
+/**
+ * @brief Get the true wind direction pointer (scale section)
+ */
 lv_scale_section_t* get_extension_twd_pointer(void) {
     return extension_twd_pointer;
 }

@@ -1,0 +1,345 @@
+# WiFi Client Configuration Guide
+
+**Version:** 1.0  
+**Date:** 2026-01-23  
+**Status:** Active
+
+## Overview
+
+The ESP32-S3 connects to an OpenPlotter WiFi access point to communicate with the SignalK server. This document covers configuration, connection behavior, and **critical timing considerations** for client-side code that affects WiFi stability.
+
+---
+
+## Quick Reference
+
+| Setting | Value |
+|---------|-------|
+| Target SSID | `OpenPlotter` |
+| Target Password | `12345678` |
+| SignalK Host | `10.42.0.1` |
+| SignalK Port | `3000` |
+| WiFi Band | 2.4 GHz only |
+| Connection Timeout | 15 seconds |
+| Reconnect Attempts | 5 (with exponential backoff) |
+
+---
+
+## ESP32 WiFi Limitations
+
+| Limitation | Details |
+|------------|---------|
+| **Frequency** | 2.4 GHz only — 5 GHz not supported |
+| **Standards** | 802.11 b/g/n |
+| **Security** | WPA2-PSK (CCMP) recommended |
+| **Channel Width** | 20 MHz preferred |
+| **Max TX Power** | 19.5 dBm |
+
+---
+
+## OpenPlotter Access Point Configuration
+
+### Required Settings
+
+| Setting | Value | Notes |
+|---------|-------|-------|
+| Band | 2.4 GHz | **Required** — ESP32 doesn't support 5 GHz |
+| Channel | Fixed (1, 6, or 11) | Avoid auto-channel |
+| Bandwidth | 20 MHz | Narrower is more compatible |
+| SSID | Visible (broadcast) | Hidden SSIDs require extra config |
+| Security | WPA2-PSK | Most reliable for ESP32 |
+
+### NetworkManager (nmcli) Configuration
+
+```bash
+# View current AP settings
+nmcli connection show "OpenPlotter-Hotspot"
+
+# Recommended security settings
+wifi-sec.key-mgmt = wpa-psk
+wifi-sec.proto = rsn          # WPA2
+wifi-sec.pairwise = ccmp      # AES encryption
+wifi-sec.group = ccmp         # AES for broadcast
+wifi-sec.auth-alg = open
+```
+
+### Settings to Avoid
+
+| Setting | Reason |
+|---------|--------|
+| WPA3-SAE | Inconsistent ESP32 support |
+| WPA/WPA2 mixed mode | Compatibility issues |
+| TKIP cipher | Legacy, less reliable |
+| PMF/802.11w required | May block ESP32 connection |
+| 802.11r (Fast Transition) | Not supported by ESP32 |
+| 802.11k/v | Not supported by ESP32 |
+| Band steering | ESP32 can't use 5 GHz anyway |
+| Client isolation | Blocks device-to-device communication |
+| DFS channels | May cause disconnections |
+
+---
+
+## ESP32 Client Configuration
+
+The following settings are applied in `WiFiManager::begin()`:
+
+```cpp
+WiFi.mode(WIFI_STA);                      // Station mode only
+WiFi.setAutoConnect(false);               // Manual connection control
+WiFi.setAutoReconnect(false);             // Manual reconnection handling
+WiFi.setSleep(false);                     // Disable power saving (critical!)
+WiFi.setTxPower(WIFI_POWER_19_5dBm);      // Maximum TX power
+WiFi.persistent(false);                   // Don't save credentials to flash
+```
+
+---
+
+## Connection Strategy
+
+### Phase 1: Network Scan
+
+```
+1. Set station mode (WIFI_STA)
+2. Disable auto-connect and auto-reconnect
+3. Disable WiFi sleep for stable scanning
+4. Set max TX power (19.5 dBm)
+5. Scan all 2.4 GHz channels
+6. If target SSID found:
+   - Capture BSSID (MAC address)
+   - Capture channel number
+```
+
+### Phase 2: BSSID-Locked Connection (Preferred)
+
+If BSSID and channel were captured during scan:
+
+```cpp
+WiFi.begin(SSID_NAME, SSID_PASSWORD, target_channel, target_bssid, true);
+```
+
+**Benefits:**
+- Faster association (no re-scan needed)
+- More reliable in multi-AP environments
+- Avoids channel hopping during connection
+
+### Phase 3: Reconnection with Backoff
+
+On disconnect, the WiFiManager implements exponential backoff:
+
+| Attempt | Delay Before Retry |
+|---------|-------------------|
+| 1 | 2000ms |
+| 2 | 3000ms |
+| 3 | 4500ms |
+| 4 | 6750ms |
+| 5 | 10125ms |
+| After 5 | Rescan networks |
+
+---
+
+## Critical: Client-Side Timing Considerations
+
+**The ESP32 WiFi stack runs in a separate FreeRTOS task.** Heavy operations in the main Arduino `loop()` can interfere with WiFi event processing, causing:
+
+- Failed connections (`STA_DISCONNECTED` events)
+- Dropped WebSocket messages
+- Connection instability
+
+### What Breaks WiFi
+
+| Anti-Pattern | Why It's Bad |
+|--------------|--------------|
+| Heavy PROGMEM reads in tight loops | Flash reads block CPU, starve WiFi task |
+| String comparisons every frame | Cumulative overhead adds up |
+| Large data copies without yield | WiFi events queue up |
+| Updating UI with invalid/no data | Unnecessary work during connection |
+| Blocking operations > 10ms | WiFi events may time out |
+
+### What Works
+
+| Pattern | Why It's Safe |
+|---------|---------------|
+| Early exit on no data | Zero work when disconnected |
+| Pointer arithmetic instead of strcmp | O(1) vs O(n) operations |
+| Validity checks before work | Skip unnecessary iterations |
+| Pre-computed values at init | Move work out of hot path |
+| Yield in long loops | `yield()` or `vTaskDelay(1)` |
+
+### Concrete Example: Metadata Binding
+
+**BAD (Broke WiFi):**
+```cpp
+void signalkBindingUpdateAllWidgets(void) {
+    InstrumentData data = instrumentDataGet();
+    
+    for (int i = 0; bindings[i].signalk_path != nullptr; i++) {
+        // ~7 strcmp_P() calls per binding, ~70 total every 500ms!
+        if (strcmp_P(path, path_wind_speed_apparent) == 0) {
+            value = data.aws_knots;
+        }
+        else if (strcmp_P(path, path_wind_speed_true) == 0) {
+            value = data.tws_knots;
+        }
+        // ... more comparisons ...
+        
+        lv_label_set_text(widget, str);  // Even with no valid data!
+    }
+}
+```
+
+**GOOD (WiFi Stable):**
+```cpp
+void signalkBindingUpdateAllWidgets(void) {
+    InstrumentData data = instrumentDataGet();
+    
+    // Early exit - no work when disconnected
+    if (data.last_update == 0) return;
+    
+    InstrumentData* original = instrumentDataGetPtr();
+    
+    for (int i = 0; bindings[i].signalk_path != nullptr; i++) {
+        // Skip invalid data
+        if (binding->valid_ptr != nullptr && !*(binding->valid_ptr)) {
+            continue;
+        }
+        
+        // O(1) pointer arithmetic instead of strcmp_P
+        ptrdiff_t offset = (char*)binding->storage_ptr - (char*)original;
+        float value = *(float*)((char*)&data + offset);
+        
+        lv_obj_t* widget = binding->widget_getter();
+        if (widget == nullptr) continue;
+        
+        lv_label_set_text(widget, str);
+    }
+}
+```
+
+### Main Loop Timing Budget
+
+The main loop runs every 10ms with `delay(10)`:
+
+| Operation | Budget | Notes |
+|-----------|--------|-------|
+| WiFi housekeeping | ~1ms | `wifiManager.loop()` |
+| SignalK housekeeping | ~1ms | `signalkClient.loop()` |
+| LVGL timer handler | ~1-5ms | `displayManager.loop()` |
+| UI updates (every 500ms) | ~2-5ms | `instrumentDataUpdateUI()` |
+| **Remaining for WiFi** | ~3-6ms | Must not be blocked! |
+
+If any single operation exceeds ~10ms, WiFi events may be delayed and cause disconnections.
+
+---
+
+## Troubleshooting
+
+### ESP32 Sees Network but Won't Connect
+
+1. **Check security**: Use WPA2-PSK with CCMP only
+2. **Check password**: Verify exact password (case-sensitive)
+3. **Disable advanced features**: PMF, 802.11r/k/v, band steering
+4. **Try fixed channel**: 1, 6, or 11
+
+### Connection Drops After Code Changes
+
+1. **Check main loop timing**: Is new code blocking?
+2. **Add early exits**: Skip work when no data
+3. **Profile with Serial**: Add timing measurements
+4. **Revert and test**: Binary search for problematic change
+
+### WiFi Status Codes
+
+| Code | Constant | Meaning |
+|------|----------|---------|
+| 0 | `WL_IDLE_STATUS` | Idle, not connected |
+| 1 | `WL_NO_SSID_AVAIL` | SSID not found |
+| 2 | `WL_SCAN_COMPLETED` | Scan finished |
+| 3 | `WL_CONNECTED` | Connected successfully |
+| 4 | `WL_CONNECT_FAILED` | Connection attempt failed |
+| 5 | `WL_CONNECTION_LOST` | Connection lost after being connected |
+| 6 | `WL_DISCONNECTED` | Disconnected |
+
+---
+
+## Serial Log Examples
+
+### Successful Connection
+
+```
+[WiFi][00007764] SCAN_DONE networks=12 duration=6208ms
+[WiFi][00007775] SCAN_RESULT ssid=OpenPlotter rssi=-60 channel=1 bssid=DA:3A:DD:5D:4B:D9
+[WiFi][00007775] TARGET_FOUND ssid=OpenPlotter rssi=-60 channel=1 bssid=DA:3A:DD:5D:4B:D9
+[WiFi][00007868] CONNECT_START ssid=OpenPlotter attempt=1 reconnect=false
+[WiFi][00007868] CONNECT_METHOD bssid_locked channel=1 bssid=DA:3A:DD:5D:4B:D9
+[WiFi][00007907] EVENT=STA_CONNECTED
+[WiFi][00007924] EVENT=GOT_IP ip=10.42.0.240
+[WiFi][00008383] CONNECT_SUCCESS duration=515ms rssi=-65 ip=10.42.0.240 gateway=10.42.0.1
+
+✓ WiFi Connected
+  IP: 10.42.0.240
+  Gateway: 10.42.0.1
+  RSSI: -65 dBm
+  Channel: 1
+```
+
+### Failed Connection (Main Loop Blocking)
+
+```
+[WiFi][00007763] SCAN_DONE networks=10 duration=6207ms
+[WiFi][00007773] TARGET_FOUND ssid=OpenPlotter rssi=-49 channel=1 bssid=DA:3A:DD:5D:4B:D9
+[WiFi][00007846] CONNECT_START ssid=OpenPlotter attempt=1 reconnect=false
+[WiFi][00008881] EVENT=STA_DISCONNECTED    <-- Disconnected ~1s after connect
+[WiFi][00009885] EVENT=STA_DISCONNECTED
+[WiFi][00012871] CONNECT_STATUS status=6 (DISCONNECTED) elapsed=5000ms
+[WiFi][00022871] CONNECT_FAILED duration=15025ms timeout=15000ms
+
+✗ WiFi Disconnected
+```
+
+**Diagnosis**: `STA_DISCONNECTED` immediately after `CONNECT_START` indicates the WiFi task was starved during the connection handshake.
+
+---
+
+## Network Diagram
+
+```
+┌─────────────────┐     WiFi 2.4 GHz      ┌──────────────────┐
+│   ESP32-S3      │◄────────────────────►│   OpenPlotter    │
+│  TikiRemote     │                       │   Access Point   │
+│  (10.42.0.240)  │                       │   (10.42.0.1)    │
+└─────────────────┘                       └────────┬─────────┘
+        │                                          │
+        │         WebSocket (port 3000)            │
+        └──────────────────────────────────────────┘
+                         │
+                         ▼
+              ┌─────────────────────┐
+              │   SignalK Server    │
+              │   (10.42.0.1:3000)  │
+              └─────────────────────┘
+```
+
+---
+
+## Modifying WiFi Settings
+
+To change networks, edit `include/config.h`:
+
+```cpp
+#define WIFI_SSID "YourNetworkName"
+#define WIFI_PASSWORD "YourPassword"
+#define SIGNALK_HOST "192.168.1.100"
+#define SIGNALK_PORT 3000
+```
+
+Then rebuild and flash:
+```bash
+pio run -e esp32-s3-devkitc-1 -t upload
+```
+
+---
+
+## References
+
+- [ADR-002: SignalK Metadata Binding](adr/002-signalk-metadata-binding.md) - WiFi stability findings
+- [SignalK Dataflow Design](design/signalk-metadata-binding-dataflow.md) - Two-thread architecture
+- [WiFiManager Source](../src/wifi/wifi_manager.cpp) - Connection implementation

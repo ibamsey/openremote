@@ -5,6 +5,7 @@
  */
 
 #include "signalk_client.h"
+#include "signalk_binding.h"
 
 // Global instance
 SignalKClient signalkClient;
@@ -81,7 +82,27 @@ bool SignalKClient::begin() {
     Serial.println("[SIGNALK] Initializing SignalK client...");
     Serial.printf("[SIGNALK] Server: %s:%d%s\n", SIGNALK_HOST, SIGNALK_PORT, SIGNALK_PATH);
     
-    // Add default subscriptions based on config
+    // Auto-subscribe from metadata table
+    const SignalKBinding* bindings = signalkBindingGetAll();
+    for (int i = 0; bindings[i].signalk_path != nullptr; i++) {
+        // Get path from PROGMEM
+        String path = String(FPSTR(bindings[i].signalk_path));
+        
+        // Check if already subscribed
+        bool already_subscribed = false;
+        for (const String& sub : _subscribed_paths) {
+            if (sub == path) {
+                already_subscribed = true;
+                break;
+            }
+        }
+        if (!already_subscribed) {
+            addSubscription(path);
+        }
+    }
+    
+    // Keep existing manual subscriptions for backward compatibility
+    // (may add duplicates, but that's OK - addSubscription handles it)
 #if SIGNALK_ENABLE_WIND_DATA
     subscribeToWindData();
 #endif

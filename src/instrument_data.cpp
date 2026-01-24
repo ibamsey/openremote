@@ -8,7 +8,11 @@
 #include "instrument_data.h"
 #include "ui/screens.h"
 #include "user/screen_extensions.h"
+#include "signalk_binding.h"
 #include <lvgl.h>
+
+// Forward declaration - custom_objects is defined in screen_extensions.c
+extern custom_objects_t custom_objects;
 
 // ============================================================================
 // Static Variables
@@ -34,6 +38,9 @@ void instrumentDataInit() {
     _extensions_added = false;
     _last_ui_update = 0;
     
+    // Initialize metadata binding system
+    signalkBindingInit();
+    
     Serial.println("[INSTRUMENTS] Initialized");
 }
 
@@ -47,21 +54,25 @@ void instrumentDataHandleSignalK(const String& path, const SignalKValue& value) 
     if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
         _instrument_data.last_update = millis();
         
-        // ====================================================================
-        // Wind Data
-        // ====================================================================
-        if (path == "environment.wind.speedApparent") {
-            _instrument_data.aws_knots = MarineUnits::msToKnots(value.value);
-            _instrument_data.wind_valid = true;
+        // Try metadata-driven binding first
+        const SignalKBinding* binding = signalkBindingGetByPath(path.c_str());
+        if (binding != nullptr) {
+            // Use metadata system
+            signalkBindingHandleData(path, value.value);
+            xSemaphoreGive(_data_mutex);
+            return;
         }
-        else if (path == "environment.wind.angleApparent") {
+        
+        // Fallback to existing if/else for special cases (AWA/TWD scale pointers)
+        // and paths not yet in metadata table
+        
+        // ====================================================================
+        // Wind Data - Special cases (scale pointers)
+        // ====================================================================
+        if (path == "environment.wind.angleApparent") {
             _instrument_data.awa_degrees = MarineUnits::normalizeAngle(
                 MarineUnits::radToDegrees(value.value)
             );
-            _instrument_data.wind_valid = true;
-        }
-        else if (path == "environment.wind.speedTrue") {
-            _instrument_data.tws_knots = MarineUnits::msToKnots(value.value);
             _instrument_data.wind_valid = true;
         }
         else if (path == "environment.wind.directionTrue") {
@@ -72,24 +83,8 @@ void instrumentDataHandleSignalK(const String& path, const SignalKValue& value) 
         }
         
         // ====================================================================
-        // Navigation Data
+        // Navigation Data - Special cases
         // ====================================================================
-        else if (path == "navigation.speedOverGround") {
-            _instrument_data.sog_knots = MarineUnits::msToKnots(value.value);
-            _instrument_data.nav_valid = true;
-        }
-        else if (path == "navigation.courseOverGroundTrue") {
-            _instrument_data.cog_degrees = MarineUnits::normalizeAngle(
-                MarineUnits::radToDegrees(value.value)
-            );
-            _instrument_data.nav_valid = true;
-        }
-        else if (path == "navigation.headingTrue") {
-            _instrument_data.heading_degrees = MarineUnits::normalizeAngle(
-                MarineUnits::radToDegrees(value.value)
-            );
-            _instrument_data.nav_valid = true;
-        }
         else if (path == "navigation.position.latitude") {
             _instrument_data.latitude = value.value;
             _instrument_data.nav_valid = true;
@@ -97,15 +92,6 @@ void instrumentDataHandleSignalK(const String& path, const SignalKValue& value) 
         else if (path == "navigation.position.longitude") {
             _instrument_data.longitude = value.value;
             _instrument_data.nav_valid = true;
-        }
-        
-        // ====================================================================
-        // Depth Data
-        // ====================================================================
-        else if (path == "environment.depth.belowKeel" || 
-                 path == "environment.depth.belowTransducer") {
-            _instrument_data.depth_meters = value.value;
-            _instrument_data.depth_valid = true;
         }
         
         xSemaphoreGive(_data_mutex);
@@ -126,6 +112,10 @@ void instrumentDataUpdateUI() {
         _extensions_added = true;
         Serial.println("[INSTRUMENTS] Screen extensions added");
     }
+    
+    // Update widgets via optimized metadata system
+    // Uses pointer offset math instead of strcmp_P - much faster
+    signalkBindingUpdateAllWidgets();
     
     if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
         const int16_t marker_size = 2;  // Width of wind direction marker on scale
@@ -175,60 +165,11 @@ void instrumentDataUpdateUI() {
         }
         
         // ====================================================================
-        // Phase 7: Update Extended Display (Depth, COG, Heading, Status)
+        // Extended Display (Depth, COG, Heading)
         // ====================================================================
-        
-        // Depth display
-        if (_instrument_data.depth_valid) {
-            if (objects.ui_depth != nullptr) {
-                char depth_str[8];
-                snprintf(depth_str, sizeof(depth_str), "%5.1f", _instrument_data.depth_meters);
-                lv_label_set_text(objects.ui_depth, depth_str);
-                ui_changed = true;
-            }
-        }
-        
-        // COG display
-        if (_instrument_data.nav_valid) {
-            if (objects.ui_cog != nullptr) {
-                char cog_str[8];
-                snprintf(cog_str, sizeof(cog_str), "%03.0f°", _instrument_data.cog_degrees);
-                lv_label_set_text(objects.ui_cog, cog_str);
-                ui_changed = true;
-            }
-            
-            // Heading display
-            if (objects.ui_heading != nullptr) {
-                char hdg_str[8];
-                snprintf(hdg_str, sizeof(hdg_str), "%03.0f°", _instrument_data.heading_degrees);
-                lv_label_set_text(objects.ui_heading, hdg_str);
-                ui_changed = true;
-            }
-        }
-        
-        // Status indicator (data staleness)
-        if (objects.ui_status != nullptr) {
-            unsigned long age = millis() - _instrument_data.last_update;
-            bool any_valid = _instrument_data.wind_valid || _instrument_data.nav_valid || _instrument_data.depth_valid;
-            
-            if (!any_valid || _instrument_data.last_update == 0) {
-                // No data received yet
-                lv_label_set_text(objects.ui_status, "NO DATA");
-                lv_obj_set_style_text_color(objects.ui_status, lv_color_hex(0xffcc0000), LV_PART_MAIN | LV_STATE_DEFAULT);
-            } else if (age > 30000) {
-                // Data is stale (>30 seconds old)
-                lv_label_set_text(objects.ui_status, "STALE");
-                lv_obj_set_style_text_color(objects.ui_status, lv_color_hex(0xffcc0000), LV_PART_MAIN | LV_STATE_DEFAULT);
-            } else if (age > 10000) {
-                // Data is getting old (>10 seconds)
-                lv_label_set_text(objects.ui_status, "OLD");
-                lv_obj_set_style_text_color(objects.ui_status, lv_color_hex(0xffcc8800), LV_PART_MAIN | LV_STATE_DEFAULT);
-            } else {
-                // Data is fresh
-                lv_label_set_text(objects.ui_status, "LIVE");
-                lv_obj_set_style_text_color(objects.ui_status, lv_color_hex(0xff008800), LV_PART_MAIN | LV_STATE_DEFAULT);
-            }
-        }
+        // NOTE: These are now handled by the metadata binding system
+        // (signalkBindingUpdateAllWidgets) when EEZ widgets are created.
+        // Add widgets in EEZ Studio and update widget_getters.cpp to bind them.
         
         xSemaphoreGive(_data_mutex);
         
@@ -279,4 +220,10 @@ void instrumentDataInvalidate() {
         xSemaphoreGive(_data_mutex);
         Serial.println("[INSTRUMENTS] Data invalidated");
     }
+}
+
+InstrumentData* instrumentDataGetPtr(void) {
+    // Return pointer to internal data
+    // WARNING: Caller must ensure mutex is held when accessing!
+    return &_instrument_data;
 }

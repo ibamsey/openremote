@@ -11,6 +11,7 @@
  */
 
 #include <Arduino.h>
+#include <lvgl.h>  // Ensure LVGL is linked
 #include "config.h"
 #include "wifi_manager.h"
 #include "display_manager.h"

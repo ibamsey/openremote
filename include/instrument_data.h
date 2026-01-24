@@ -60,4 +60,8 @@ bool instrumentDataIsValid(unsigned long stale_threshold_ms = 30000);
 // Invalidate all data (call when SignalK disconnects)
 void instrumentDataInvalidate();
 
+// Get pointer to InstrumentData for metadata binding system (use with caution!)
+// Returns pointer to internal data - caller must hold mutex
+InstrumentData* instrumentDataGetPtr(void);
+
 #endif // INSTRUMENT_DATA_H
