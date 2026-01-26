@@ -6,6 +6,7 @@
 
 #include "signalk_client.h"
 #include "signalk_binding.h"
+#include "signalk_binding_macros.h"
 
 // Global instance
 SignalKClient signalkClient;
@@ -16,21 +17,23 @@ SignalKClient* SignalKClient::_instance = nullptr;
 // ============================================================================
 
 void InstrumentData::reset() {
-    aws_knots = 0.0f;
+    // Wind
+    RESET_BINDING_FIELD(aws_knots, wind_valid);
     awa_degrees = 0.0f;
     tws_knots = 0.0f;
     twd_degrees = 0.0f;
-    wind_valid = false;
     
-    sog_knots = 0.0f;
+    // Navigation
+    RESET_BINDING_FIELD(sog_knots, nav_valid);
+    sog_max_knots = 0.0f;
+    sog_avg_knots = 0.0f;
     cog_degrees = 0.0f;
     heading_degrees = 0.0f;
     latitude = 0.0f;
     longitude = 0.0f;
-    nav_valid = false;
     
-    depth_meters = 0.0f;
-    depth_valid = false;
+    // Depth
+    RESET_BINDING_FIELD(depth_meters, depth_valid);
     
     last_update = 0;
 }

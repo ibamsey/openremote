@@ -105,6 +105,11 @@ public:
     typedef void (*ConnectionCallback)(WiFiConnectionState state, const char* message);
     void setConnectionCallback(ConnectionCallback callback);
 
+    // Optional progress callback for low-overhead boot UI.
+    // stage examples: "SCANNING", "TARGET_FOUND", "CONNECTING", "CONNECTED", "FAILED", "RECONNECTING"
+    typedef void (*ProgressCallback)(const char* stage, const char* details, int progress_percent, int8_t rssi);
+    void setProgressCallback(ProgressCallback callback);
+
 private:
     // Configuration
     const char* _ssid;
@@ -121,6 +126,7 @@ private:
     uint8_t _bssid[6];
     uint8_t _channel;
     bool _bssid_captured;
+    int8_t _target_rssi;
     
     // Reconnection state machine
     enum ReconnectState {
@@ -138,6 +144,7 @@ private:
     
     // Callback
     ConnectionCallback _connection_callback;
+    ProgressCallback _progress_callback;
     
     // Internal methods
     void configure();
@@ -146,7 +153,8 @@ private:
     void handleReconnection();
     void resetReconnectState();
     void logEvent(const char* event, const char* details = "");
-    static void onWiFiEvent(WiFiEvent_t event);
+    void reportProgress(const char* stage, const char* details, int progress_percent, int8_t rssi);
+    static void onWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info);
 };
 
 // Global instance

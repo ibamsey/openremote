@@ -48,6 +48,79 @@ The ESP32-S3 connects to an OpenPlotter WiFi access point to communicate with th
 | SSID | Visible (broadcast) | Hidden SSIDs require extra config |
 | Security | WPA2-PSK | Most reliable for ESP32 |
 
+### Recommended mode: single AP (no concurrent AP + STA)
+
+For this project we do **not** require concurrent WiFi AP + STA mode on the Pi. Running concurrent mode on the Raspberry Pi Broadcom WiFi stack (`brcmfmac` / BCM43455) has shown intermittent failures (e.g. `brcmf_cfg80211_stop_ap: setting AP mode failed -52`).
+
+**Recommended setup**:
+- Pi runs the `OpenPlotter` hotspot on **`wlan1`** (USB adapter) for ESP32 connectivity
+- Built-in WiFi (`wlan0`) can be used for STA mode (internet access) without conflicts
+- Laptop + ESP32 both join the `OpenPlotter` hotspot
+- SSH works over the hotspot network (Pi at `10.42.0.1`)
+
+### Critical: verify the AP is actually running on the configured channel
+
+We hit a failure mode where the AP’s configured channel did not match the channel it was actually operating on. With an ESP32 this can look like:
+
+- The ESP32 scan sees the SSID (sometimes reporting an unexpected channel)
+- Connection attempts repeatedly fail (`STA_DISCONNECTED`)
+
+**Rule**: keep the AP on a **fixed** channel and verify the running channel matches the configuration.
+
+Verify on the OpenPlotter Pi:
+
+```bash
+nmcli connection show "OpenPlotter-Hotspot" | grep -E "ssid|band|channel"
+nmcli device status
+```
+
+### OpenPlotter AP setup scripts (NOT part of OpenPlotter)
+
+This project relies on helper scripts that are **not shipped with OpenPlotter**. They exist to make the ESP32 compatibility settings reproducible on new OpenPlotter installations.
+
+Scripts in this repo:
+
+- `openplotter/esp32-ap-config.sh` (enforces baseline settings; includes fixed channel)
+- `openplotter/esp32-ap-restore.sh`
+- `openplotter/esp32-ap-startup.sh`
+- `openplotter/wifi_audit.sh`
+- `openplotter/wifi_debug.sh`
+
+#### Deploying scripts to a new OpenPlotter install
+
+From your dev machine (adjust host as needed):
+
+```bash
+scp openplotter/*.sh pi@10.0.2.86:/home/pi/
+ssh pi@10.0.2.86 "chmod +x /home/pi/*.sh"
+ssh pi@10.0.2.86 "sudo /home/pi/esp32-ap-config.sh"
+```
+
+#### Verifying after running the script
+
+On the Pi:
+
+```bash
+nmcli connection show "OpenPlotter-Hotspot" | grep -E "ssid|band|channel|pmf|proto|pairwise|group|auth-alg"
+nmcli device status
+```
+
+You should see the same channel reported by NetworkManager and by `iw`. Project baseline is **channel 1**.
+
+#### If settings change after reinstall / hotspot recreation
+
+OpenPlotter’s `openplotterSettings` helper (`ap.py`) can create the hotspot connection file, but it **does not set a channel**. If the hotspot is recreated, you may lose the fixed-channel setting and reintroduce instability.
+
+If that happens:
+- Re-run `sudo /home/pi/esp32-ap-config.sh`, or
+- Manually set the channel:
+
+```bash
+sudo nmcli connection modify "OpenPlotter-Hotspot" 802-11-wireless.channel 1
+sudo nmcli connection down "OpenPlotter-Hotspot"
+sudo nmcli connection up "OpenPlotter-Hotspot"
+```
+
 ### NetworkManager (nmcli) Configuration
 
 ```bash
@@ -316,6 +389,14 @@ If any single operation exceeds ~10ms, WiFi events may be delayed and cause disc
               │   SignalK Server    │
               │   (10.42.0.1:3000)  │
               └─────────────────────┘
+```
+
+### SSH (debugging)
+
+Connect your laptop to the `OpenPlotter` WiFi network, then:
+
+```bash
+ssh pi@10.42.0.1
 ```
 
 ---

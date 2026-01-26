@@ -10,49 +10,30 @@
 #include "../ui/screens.h"
 #include "screen_extensions.h"
 #include "signalk_binding.h"
+#include "signalk_binding_macros.h"
 
 // ============================================================================
 // EEZ-Generated Widgets (objects_t)
 // Add getter for each widget you create in EEZ Studio
 // ============================================================================
 
-lv_obj_t* get_widget_ui_aws(void) { 
-    return objects.ui_aws; 
-}
+DEFINE_EEZ_WIDGET_GETTER(ui_aws)
 
-lv_obj_t* get_widget_ui_sog(void) { 
-    return objects.ui_sog; 
-}
+DEFINE_EEZ_WIDGET_GETTER(ui_sog)
 
-lv_obj_t* get_widget_ui_sog_avg(void) { 
-    return objects.ui_sog_avg; 
-}
+DEFINE_EEZ_WIDGET_GETTER(ui_sog_avg)
 
-// Placeholders for widgets to be created in EEZ Studio
-// Uncomment and update when you add these widgets in EEZ:
+DEFINE_EEZ_WIDGET_GETTER(ui_sog_max)
 
-// lv_obj_t* get_widget_ui_depth(void) { 
-//     return objects.ui_depth;  // Create this in EEZ Studio
-// }
-
-// lv_obj_t* get_widget_ui_cog(void) { 
-//     return objects.ui_cog;  // Create this in EEZ Studio
-// }
-
-// lv_obj_t* get_widget_ui_heading(void) { 
-//     return objects.ui_heading;  // Create this in EEZ Studio
-// }
+DEFINE_EEZ_WIDGET_GETTER(ui_cog)
 
 // ============================================================================
 // Null getter for widgets not yet created or handled separately
 // ============================================================================
 
-lv_obj_t* get_widget_null(void) { 
-    return nullptr; 
-}
+DEFINE_WIDGET_GETTER_EXPR(null, nullptr)
 
 // Temporary getters returning null until EEZ widgets are created
-lv_obj_t* get_widget_ui_depth(void) { return nullptr; }
-lv_obj_t* get_widget_ui_cog(void) { return nullptr; }
-lv_obj_t* get_widget_ui_heading(void) { return nullptr; }
-lv_obj_t* get_widget_ui_status(void) { return nullptr; }
+DEFINE_WIDGET_GETTER_EXPR(ui_depth, nullptr)
+DEFINE_WIDGET_GETTER_EXPR(ui_heading, nullptr)
+DEFINE_WIDGET_GETTER_EXPR(ui_status, nullptr)

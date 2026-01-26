@@ -8,6 +8,8 @@ This document provides an index to all project documentation.
 |----------|---------|
 | [README.md](../README.md) | Project introduction and quick start |
 | [config.h](../include/config.h) | Configuration reference |
+| [WiFi Client Guide](wifi_client_guide.md) | ESP32 WiFi configuration and troubleshooting |
+| [RTL8811AU Driver Guide](rtl8811au_driver_guide.md) | USB WiFi adapter driver installation and build process |
 
 ---
 
@@ -40,6 +42,35 @@ Explains the WiFi design choices:
 - NVS clearing on startup
 - Exponential backoff reconnection
 - Metrics tracking for reliability verification
+
+---
+
+## OpenPlotter Configuration
+
+### [WiFi Client Guide](wifi_client_guide.md)
+
+ESP32 WiFi configuration, connection behavior, and timing considerations:
+- ESP32 WiFi limitations and requirements
+- OpenPlotter AP configuration
+- Connection troubleshooting
+- WiFi stability best practices
+
+### [RTL8811AU Driver Guide](rtl8811au_driver_guide.md)
+
+Complete guide for USB WiFi adapter driver installation:
+- Driver build process and DKMS configuration
+- Installation and verification procedures
+- Troubleshooting common issues
+- Maintenance after kernel updates
+- Rollback procedures
+
+### [OpenPlotter Scripts](../openplotter/README.md)
+
+Helper scripts for OpenPlotter WiFi configuration:
+- ESP32-compatible AP setup
+- Boot configuration scripts
+- Driver installation and management
+- WiFi debugging tools
 
 ---
 

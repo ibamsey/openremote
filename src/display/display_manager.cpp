@@ -45,13 +45,16 @@ DisplayManager::~DisplayManager() {
 bool DisplayManager::begin() {
     Serial.println("[DISPLAY] Initializing display manager...");
     _setState(DISPLAY_INITIALIZING);
+    _screen_flushed = false;
     
     // Power on the display
     powerOn();
     delay(100);
     
     // Initialize hardware
-    _initHardware();
+    if (_display == nullptr) {
+        _initHardware();
+    }
     
     // Initialize LVGL
     _initLVGL();
@@ -75,6 +78,23 @@ bool DisplayManager::begin() {
         _setState(DISPLAY_READY); // Continue anyway
         return true;
     }
+}
+
+bool DisplayManager::beginMinimal() {
+    Serial.println("[DISPLAY] Minimal init (no LVGL/UI) ...");
+    _setState(DISPLAY_INITIALIZING);
+    _screen_flushed = false;
+
+    powerOn();
+    delay(100);
+
+    if (_display == nullptr) {
+        _initHardware();
+    }
+
+    // Mark ready for direct GxEPD2 usage (BootConsole)
+    _setState(DISPLAY_READY);
+    return _display != nullptr;
 }
 
 void DisplayManager::_initHardware() {
@@ -136,7 +156,8 @@ void DisplayManager::_initLVGL() {
 // ============================================================================
 
 void DisplayManager::loop() {
-    if (_state == DISPLAY_READY || _state == DISPLAY_BUSY) {
+    // Only run LVGL handler after LVGL has been initialized
+    if ((_state == DISPLAY_READY || _state == DISPLAY_BUSY) && _lv_display != nullptr) {
         lv_timer_handler();
     }
 }

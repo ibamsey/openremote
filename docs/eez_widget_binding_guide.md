@@ -22,6 +22,19 @@ However, this is still a significant improvement over the old approach (~50+ lin
 - ✅ All bindings are in **one place** (metadata table)
 - ✅ Formatting is **consistent** (centralized format strings)
 
+### New: Macro Helpers (2026-01-24)
+
+To reduce boilerplate further, the project now includes **compile-time macros** in `include/signalk_binding_macros.h`.
+
+With macros, adding a new widget typically becomes:
+- **InstrumentData fields** (still manual): ~2 lines in `include/signalk_client.h`
+- **5 macro calls** instead of ~20-25 lines:
+  - Getter: `DEFINE_EEZ_WIDGET_GETTER(...)` in `src/user/widget_getters.cpp`
+  - Path/widget constants: `DEFINE_BINDING_PATH(...)`, `DEFINE_BINDING_WIDGET(...)` in `src/user/signalk_bindings.cpp`
+  - Binding entry: `BINDING_ENTRY(...)` (or `BINDING_ENTRY_WITH_GETTER(...)`) in `src/user/signalk_bindings.cpp`
+  - Init wiring: `INIT_BINDING_WIRING_*` in `signalkBindingInit()` (`src/user/signalk_bindings.cpp`)
+  - Reset init (optional): `RESET_BINDING_FIELD(...)` in `src/signalk/signalk_client.cpp`
+
 ---
 
 ## Quick Reference: Complete Workflow
@@ -30,16 +43,16 @@ However, this is still a significant improvement over the old approach (~50+ lin
 |------|--------|---------|-------|-------|
 | 1 | Create widget in EEZ Studio | `instrument.eez-project` | - | Name widget (e.g., `ui_temperature`) |
 | 2 | Build/export from EEZ Studio | `src/ui/` | - | Regenerates UI code |
-| 3 | Add widget getter function | `src/user/widget_getters.cpp` | ~3 | Abstraction layer |
+| 3 | Add widget getter (macro) | `src/user/widget_getters.cpp` | ~1 | `DEFINE_EEZ_WIDGET_GETTER(ui_xxx)` |
 | 4 | Add data field to InstrumentData | `include/signalk_client.h` | ~2 | Storage + validity flag |
 | 5 | Add conversion function (if needed) | `src/user/signalk_conversions.cpp` | ~3 | Usually already exists |
-| 6 | Add PROGMEM constants | `src/user/signalk_bindings.cpp` | ~2 | Path + widget name |
-| 7 | Add metadata binding entry | `src/user/signalk_bindings.cpp` | ~9 | Complete binding struct |
-| 8 | Wire up in init function | `src/user/signalk_bindings.cpp` | ~3-4 | Storage/validity pointers |
-| 9 | Initialize in reset() | `src/signalk/signalk_client.cpp` | ~2 | Set default values |
+| 6 | Add PROGMEM constants (macros) | `src/user/signalk_bindings.cpp` | ~2 | `DEFINE_BINDING_PATH`, `DEFINE_BINDING_WIDGET` |
+| 7 | Add metadata binding entry (macro) | `src/user/signalk_bindings.cpp` | ~1 | `BINDING_ENTRY(...)` |
+| 8 | Wire up in init function (macro) | `src/user/signalk_bindings.cpp` | ~1 | `INIT_BINDING_WIRING_*` |
+| 9 | Initialize in reset() (optional macro) | `src/signalk/signalk_client.cpp` | ~1 | `RESET_BINDING_FIELD(...)` |
 | 10 | Build and test | - | - | Verify data flow |
 
-**Total code changes: ~20-25 lines** (subscriptions are automatic - no manual step needed!)
+**Total code changes (typical): ~7-10 lines** (subscriptions are automatic - no manual step needed!)
 
 ---
 
@@ -86,6 +99,12 @@ Add a getter function that returns the widget pointer from the EEZ-generated `ob
 lv_obj_t* get_widget_ui_temperature(void) { 
     return objects.ui_temperature; 
 }
+```
+
+#### Preferred: Use macro
+
+```cpp
+DEFINE_EEZ_WIDGET_GETTER(ui_temperature)
 ```
 
 **Why getters?** This abstraction layer protects your code from EEZ widget name changes. If EEZ renames `ui_temperature` to `ui_temp`, you only update the getter function.
@@ -179,6 +198,13 @@ static const char PROGMEM path_temperature[] = "environment.water.temperature";
 static const char PROGMEM widget_ui_temperature[] = "ui_temperature";
 ```
 
+#### Preferred: Use macros
+
+```cpp
+DEFINE_BINDING_PATH(temperature, "environment.water.temperature")
+DEFINE_BINDING_WIDGET(ui_temperature)
+```
+
 **Note:** If you need a custom unit suffix, add it here too:
 ```cpp
 static const char PROGMEM unit_celsius[] = "°C";
@@ -220,6 +246,12 @@ static const char PROGMEM widget_ui_temperature[] = "ui_temperature";
     false,                               // Is angle? (needs normalization)
     get_widget_ui_temperature            // Widget getter function
 },
+```
+
+#### Preferred: Use macro
+
+```cpp
+BINDING_ENTRY(temperature, ui_temperature, convert_kelvin_to_celsius, format_float1, unit_empty, false)
 ```
 
 **Field explanations:**
@@ -278,6 +310,12 @@ void signalkBindingInit(void) {
 }
 ```
 
+#### Preferred: Use macro
+
+```cpp
+INIT_BINDING_WIRING_ELSEIF(temperature, temperature_celsius, temperature_valid)
+```
+
 **Important:** Match the path constant name you used in Step 6 (`path_temperature`).
 
 ---
@@ -295,6 +333,12 @@ void InstrumentData::reset() {
     temperature_valid = false;
     // ... rest of reset ...
 }
+```
+
+#### Optional: Use macro
+
+```cpp
+RESET_BINDING_FIELD(temperature_celsius, temperature_valid);
 ```
 
 ---

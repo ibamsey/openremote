@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenPlotter WiFi Boot Configuration
+Documentation=https://github.com/your-repo/TikiRemote
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/home/pi/openplotter-boot.sh
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

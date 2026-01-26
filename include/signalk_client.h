@@ -42,6 +42,77 @@ struct SignalKValue {
 };
 
 // Instrument data structure (thread-safe access)
+// 
+// HOW TO ADD A NEW VARIABLE:
+// ============================
+// 
+// Step 1: Add field to InstrumentData struct below
+//   - Add float field for numeric data (e.g., float water_temp_celsius;)
+//   - Add corresponding bool valid flag (e.g., bool water_temp_valid;)
+//   - Group related fields together (wind, navigation, depth, etc.)
+//
+// Step 2: Add conversion function (if needed)
+//   - Edit src/user/signalk_conversions.cpp
+//   - Add function: float convert_xxx_to_yyy(float x) { ... }
+//   - Or use existing: convert_identity, convert_ms_to_knots, convert_rad_to_deg, etc.
+//
+// Step 3: Create widget in EEZ Studio
+//   - Open instrument.eez-project in EEZ Studio
+//   - Add label/widget to your screen
+//   - Note the widget name (e.g., "ui_water_temp")
+//
+// Step 4: Add widget getter function
+//   - Edit src/user/widget_getters.cpp
+//   - Add: DEFINE_EEZ_WIDGET_GETTER(ui_water_temp)
+//
+// Step 5: Add metadata binding entry
+//   - Edit src/user/signalk_bindings.cpp
+//   - Add PROGMEM path: DEFINE_BINDING_PATH(water_temp, "environment.water.temperature")
+//   - Add PROGMEM widget: DEFINE_BINDING_WIDGET(ui_water_temp)
+//   - Add entry to bindings[] array:
+//       BINDING_ENTRY(water_temp, ui_water_temp, convert_kelvin_to_celsius, 
+//                    format_float1, unit_empty, false)
+//   - In signalkBindingInit(), add wiring:
+//       INIT_BINDING_WIRING_ELSEIF(water_temp, water_temp_celsius, water_temp_valid)
+//   - In InstrumentData::reset() (src/signalk/signalk_client.cpp), add:
+//       RESET_BINDING_FIELD(water_temp_celsius, water_temp_valid)
+//
+// Step 6: Rebuild and upload
+//   - Build: pio run -e esp32-s3-devkitc-1 -j 1
+//   - Upload: pio run -e esp32-s3-devkitc-1 -j 1 -t upload
+//
+// EXAMPLE: Adding water temperature
+// ===================================
+// 1. In this file, add to InstrumentData:
+//      float water_temp_celsius;
+//      bool water_temp_valid;
+//
+// 2. In signalk_conversions.cpp (already exists):
+//      convert_kelvin_to_celsius() // already implemented
+//
+// 3. In EEZ Studio:
+//      Create label widget named "ui_water_temp"
+//
+// 4. In widget_getters.cpp:
+//      DEFINE_EEZ_WIDGET_GETTER(ui_water_temp)
+//
+// 5. In signalk_bindings.cpp:
+//      DEFINE_BINDING_PATH(water_temp, "environment.water.temperature")
+//      DEFINE_BINDING_WIDGET(ui_water_temp)
+//      In bindings[]:
+//        BINDING_ENTRY(water_temp, ui_water_temp, convert_kelvin_to_celsius,
+//                     format_float1, unit_empty, false)
+//      In signalkBindingInit():
+//        INIT_BINDING_WIRING_ELSEIF(water_temp, water_temp_celsius, water_temp_valid)
+//      In InstrumentData::reset():
+//        RESET_BINDING_FIELD(water_temp_celsius, water_temp_valid)
+//
+// The system will automatically:
+//   - Subscribe to the SignalK path
+//   - Store incoming data in InstrumentData
+//   - Update the widget every 500ms (or when data changes)
+//   - Handle unit conversions and formatting
+//
 struct InstrumentData {
     // Wind data
     float aws_knots;        // Apparent wind speed
@@ -52,6 +123,8 @@ struct InstrumentData {
     
     // Navigation data
     float sog_knots;        // Speed over ground
+    float sog_max_knots;    // Maximum speed over ground
+    float sog_avg_knots;    // Average speed over ground
     float cog_degrees;      // Course over ground
     float heading_degrees;  // Heading
     float latitude;

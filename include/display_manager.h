@@ -13,7 +13,7 @@
 #include "config.h"
 
 // GxEPD2 - E-Paper display library
-#define ENABLE_GxEPD2_GFX 0
+#define ENABLE_GxEPD2_GFX 1
 #include <GxEPD2_BW.h>
 
 // LVGL - Graphics library
@@ -43,6 +43,8 @@ public:
     
     // Initialization
     bool begin();
+    // Minimal init for boot/status screens (no LVGL, no EEZ UI)
+    bool beginMinimal();
     void loop();
     
     // State

@@ -6,6 +6,8 @@
 
 #include "wifi_manager.h"
 #include "config.h"
+#include <esp_wifi_types.h>
+#include <esp_wifi.h>
 
 // Global instance
 WiFiManager wifiManager;
@@ -116,12 +118,24 @@ WiFiManager::WiFiManager() {
     _channel = 0;
     _bssid_captured = false;
     memset(_bssid, 0, 6);
+    _target_rssi = -127;
     _reconnect_state = RECONNECT_IDLE;
     _reconnect_attempt_count = 0;
     _reconnect_next_time = 0;
     _reconnect_delay = WIFI_RECONNECT_DELAY_MS;
     _connection_callback = nullptr;
+    _progress_callback = nullptr;
     _instance = this;
+}
+
+void WiFiManager::setProgressCallback(ProgressCallback callback) {
+    _progress_callback = callback;
+}
+
+void WiFiManager::reportProgress(const char* stage, const char* details, int progress_percent, int8_t rssi) {
+    if (_progress_callback) {
+        _progress_callback(stage, details, progress_percent, rssi);
+    }
 }
 
 void WiFiManager::begin() {
@@ -154,6 +168,40 @@ void WiFiManager::begin(const char* ssid, const char* password) {
     }
 }
 
+static const char* wifiDisconnectReasonToString(uint8_t reason) {
+    switch (reason) {
+        // 802.11 reason codes (common subset)
+        case WIFI_REASON_UNSPECIFIED: return "UNSPECIFIED";
+        case WIFI_REASON_AUTH_EXPIRE: return "AUTH_EXPIRE";
+        case WIFI_REASON_AUTH_LEAVE: return "AUTH_LEAVE";
+        case WIFI_REASON_ASSOC_EXPIRE: return "ASSOC_EXPIRE";
+        case WIFI_REASON_ASSOC_TOOMANY: return "ASSOC_TOOMANY";
+        case WIFI_REASON_NOT_AUTHED: return "NOT_AUTHED";
+        case WIFI_REASON_NOT_ASSOCED: return "NOT_ASSOCED";
+        case WIFI_REASON_ASSOC_LEAVE: return "ASSOC_LEAVE";
+        case WIFI_REASON_ASSOC_NOT_AUTHED: return "ASSOC_NOT_AUTHED";
+        case WIFI_REASON_MIC_FAILURE: return "MIC_FAILURE";
+        case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT: return "4WAY_HANDSHAKE_TIMEOUT";
+        case WIFI_REASON_GROUP_KEY_UPDATE_TIMEOUT: return "GROUP_KEY_UPDATE_TIMEOUT";
+        case WIFI_REASON_IE_IN_4WAY_DIFFERS: return "IE_IN_4WAY_DIFFERS";
+        case WIFI_REASON_GROUP_CIPHER_INVALID: return "GROUP_CIPHER_INVALID";
+        case WIFI_REASON_PAIRWISE_CIPHER_INVALID: return "PAIRWISE_CIPHER_INVALID";
+        case WIFI_REASON_AKMP_INVALID: return "AKMP_INVALID";
+        case WIFI_REASON_UNSUPP_RSN_IE_VERSION: return "UNSUPP_RSN_IE_VERSION";
+        case WIFI_REASON_INVALID_RSN_IE_CAP: return "INVALID_RSN_IE_CAP";
+        case WIFI_REASON_802_1X_AUTH_FAILED: return "802_1X_AUTH_FAILED";
+        case WIFI_REASON_CIPHER_SUITE_REJECTED: return "CIPHER_SUITE_REJECTED";
+
+        // ESP-specific/extended reason codes (these are very useful for field debugging)
+        case WIFI_REASON_BEACON_TIMEOUT: return "BEACON_TIMEOUT";
+        case WIFI_REASON_NO_AP_FOUND: return "NO_AP_FOUND";
+        case WIFI_REASON_AUTH_FAIL: return "AUTH_FAIL";
+        case WIFI_REASON_ASSOC_FAIL: return "ASSOC_FAIL";
+        case WIFI_REASON_HANDSHAKE_TIMEOUT: return "HANDSHAKE_TIMEOUT";
+        default: return "UNKNOWN";
+    }
+}
+
 void WiFiManager::configure() {
     logEvent("INIT_START", "Configuring WiFi...");
     
@@ -173,6 +221,7 @@ void WiFiManager::configure() {
 
 bool WiFiManager::scanNetworks() {
     logEvent("SCAN_START", "Scanning for networks...");
+    reportProgress("SCANNING", "", 0, 0);
     unsigned long scan_start = millis();
     
     int n = WiFi.scanNetworks();
@@ -181,6 +230,7 @@ bool WiFiManager::scanNetworks() {
     char msg[128];
     snprintf(msg, sizeof(msg), "SCAN_DONE networks=%d duration=%lums", n, scan_duration);
     logEvent(msg);
+    reportProgress("SCAN_DONE", msg, 20, 0);
     
     if (n == 0) {
         return false;
@@ -205,6 +255,7 @@ bool WiFiManager::scanNetworks() {
             _channel = channel;
             memcpy(_bssid, bssid, 6);
             _bssid_captured = true;
+            _target_rssi = rssi;
             
             char target_msg[256];
             snprintf(target_msg, sizeof(target_msg),
@@ -212,6 +263,7 @@ bool WiFiManager::scanNetworks() {
                 _ssid, rssi, _channel,
                 _bssid[0], _bssid[1], _bssid[2], _bssid[3], _bssid[4], _bssid[5]);
             logEvent(target_msg);
+            reportProgress("TARGET_FOUND", target_msg, 40, rssi);
         }
     }
     
@@ -235,8 +287,48 @@ bool WiFiManager::attemptConnection(bool is_reconnect) {
     snprintf(msg, sizeof(msg), "CONNECT_START ssid=%s attempt=%d reconnect=%s", 
         _ssid, _attempt_count, is_reconnect ? "true" : "false");
     logEvent(msg);
+    reportProgress(is_reconnect ? "RECONNECTING" : "CONNECTING", msg, 60, _target_rssi);
+
+    // Log best-known target RSSI from the last scan (helps distinguish RF issues vs auth issues)
+    {
+        char rssi_msg[96];
+        snprintf(rssi_msg, sizeof(rssi_msg), "TARGET_RSSI last_scan=%d dBm", (int)_target_rssi);
+        logEvent(rssi_msg);
+    }
     
-    // Use BSSID-locked connection if available
+    auto waitForConnect = [&]() -> bool {
+        unsigned long start = millis();
+        while (WiFi.status() != WL_CONNECTED && (millis() - start) < WIFI_CONNECT_TIMEOUT_MS) {
+            delay(500);
+            
+            // Log status every 5 seconds
+            if ((millis() - start) % 5000 < 500) {
+                wl_status_t status = WiFi.status();
+                const char* status_name = "UNKNOWN";
+                switch (status) {
+                    case WL_IDLE_STATUS: status_name = "IDLE"; break;
+                    case WL_NO_SSID_AVAIL: status_name = "NO_SSID_AVAIL"; break;
+                    case WL_SCAN_COMPLETED: status_name = "SCAN_COMPLETED"; break;
+                    case WL_CONNECTED: status_name = "CONNECTED"; break;
+                    case WL_CONNECT_FAILED: status_name = "CONNECT_FAILED"; break;
+                    case WL_CONNECTION_LOST: status_name = "CONNECTION_LOST"; break;
+                    case WL_DISCONNECTED: status_name = "DISCONNECTED"; break;
+                }
+                char status_msg[128];
+                snprintf(status_msg, sizeof(status_msg),
+                    "CONNECT_STATUS status=%d (%s) elapsed=%lums",
+                    status, status_name, millis() - start);
+                logEvent(status_msg);
+            }
+        }
+        return WiFi.status() == WL_CONNECTED;
+    };
+
+    // Small delay to let the radio settle after scan/configure before attempting connection.
+    // This can help avoid AUTH_EXPIRE on some AP/client combinations.
+    delay(500);
+
+    // Use BSSID-locked connection if available (more reliable than SSID-only)
     if (_bssid_captured) {
         char bssid_msg[256];
         snprintf(bssid_msg, sizeof(bssid_msg),
@@ -249,36 +341,12 @@ bool WiFiManager::attemptConnection(bool is_reconnect) {
         logEvent("CONNECT_METHOD", "standard");
         WiFi.begin(_ssid, _password);
     }
-    
-    // Wait for connection with timeout
-    unsigned long start = millis();
-    while (WiFi.status() != WL_CONNECTED && (millis() - start) < WIFI_CONNECT_TIMEOUT_MS) {
-        delay(500);
-        
-        // Log status every 5 seconds
-        if ((millis() - start) % 5000 < 500) {
-            wl_status_t status = WiFi.status();
-            const char* status_name = "UNKNOWN";
-            switch (status) {
-                case WL_IDLE_STATUS: status_name = "IDLE"; break;
-                case WL_NO_SSID_AVAIL: status_name = "NO_SSID_AVAIL"; break;
-                case WL_SCAN_COMPLETED: status_name = "SCAN_COMPLETED"; break;
-                case WL_CONNECTED: status_name = "CONNECTED"; break;
-                case WL_CONNECT_FAILED: status_name = "CONNECT_FAILED"; break;
-                case WL_CONNECTION_LOST: status_name = "CONNECTION_LOST"; break;
-                case WL_DISCONNECTED: status_name = "DISCONNECTED"; break;
-            }
-            char status_msg[128];
-            snprintf(status_msg, sizeof(status_msg),
-                "CONNECT_STATUS status=%d (%s) elapsed=%lums",
-                status, status_name, millis() - start);
-            logEvent(status_msg);
-        }
-    }
+
+    bool connected = waitForConnect();
     
     unsigned long connect_duration = millis() - _connect_start_time;
     
-    if (WiFi.status() == WL_CONNECTED) {
+    if (connected) {
         int8_t rssi = WiFi.RSSI();
         _state = WIFI_STATE_CONNECTED;
         
@@ -295,6 +363,7 @@ bool WiFiManager::attemptConnection(bool is_reconnect) {
             WiFi.localIP().toString().c_str(),
             WiFi.gatewayIP().toString().c_str());
         logEvent(conn_msg);
+        reportProgress("CONNECTED", conn_msg, 100, rssi);
         
         if (_connection_callback) {
             _connection_callback(_state, "Connected");
@@ -310,6 +379,7 @@ bool WiFiManager::attemptConnection(bool is_reconnect) {
             "CONNECT_FAILED duration=%lums timeout=%dms",
             connect_duration, WIFI_CONNECT_TIMEOUT_MS);
         logEvent(fail_msg);
+        reportProgress("FAILED", fail_msg, 0, _target_rssi);
         
         if (_connection_callback) {
             _connection_callback(_state, "Connection timeout");
@@ -525,7 +595,7 @@ void WiFiManager::logEvent(const char* event, const char* details) {
 #endif
 }
 
-void WiFiManager::onWiFiEvent(WiFiEvent_t event) {
+void WiFiManager::onWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
     if (!_instance) return;
     
     switch (event) {
@@ -542,11 +612,38 @@ void WiFiManager::onWiFiEvent(WiFiEvent_t event) {
             break;
             
         case ARDUINO_EVENT_WIFI_STA_CONNECTED:
+        {
             _instance->logEvent("EVENT=STA_CONNECTED");
+
+            // Log AP info as seen by ESP-IDF (channel, authmode, BSSID, etc.)
+            wifi_ap_record_t ap = {};
+            esp_err_t err = esp_wifi_sta_get_ap_info(&ap);
+            if (err == ESP_OK) {
+                char ap_msg[256];
+                snprintf(ap_msg, sizeof(ap_msg),
+                         "AP_INFO ssid=%s channel=%u rssi=%d authmode=%u bssid=%02X:%02X:%02X:%02X:%02X:%02X",
+                         (const char*)ap.ssid,
+                         ap.primary,
+                         ap.rssi,
+                         (unsigned)ap.authmode,
+                         ap.bssid[0], ap.bssid[1], ap.bssid[2], ap.bssid[3], ap.bssid[4], ap.bssid[5]);
+                _instance->logEvent(ap_msg);
+            } else {
+                char ap_err[96];
+                snprintf(ap_err, sizeof(ap_err), "AP_INFO error=%d", (int)err);
+                _instance->logEvent(ap_err);
+            }
             break;
+        }
             
         case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
-            _instance->logEvent("EVENT=STA_DISCONNECTED");
+        {
+            // Log detailed disconnect reason to diagnose auth/handshake/beacon timeouts, etc.
+            uint8_t reason = info.wifi_sta_disconnected.reason;
+            char msg[128];
+            snprintf(msg, sizeof(msg), "EVENT=STA_DISCONNECTED reason=%u (%s)",
+                     reason, wifiDisconnectReasonToString(reason));
+            _instance->logEvent(msg);
             if (_instance->_state == WIFI_STATE_CONNECTED) {
                 _instance->_metrics.recordDisconnect();
                 _instance->_state = WIFI_STATE_DISCONNECTED;
@@ -555,12 +652,32 @@ void WiFiManager::onWiFiEvent(WiFiEvent_t event) {
                 }
             }
             break;
+        }
             
         case ARDUINO_EVENT_WIFI_STA_GOT_IP: {
             char msg[128];
             snprintf(msg, sizeof(msg), "EVENT=GOT_IP ip=%s",
                 WiFi.localIP().toString().c_str());
             _instance->logEvent(msg);
+
+            // Confirm AP info again after IP (sometimes differs vs STA_CONNECTED timing)
+            wifi_ap_record_t ap = {};
+            esp_err_t err = esp_wifi_sta_get_ap_info(&ap);
+            if (err == ESP_OK) {
+                char ap_msg[256];
+                snprintf(ap_msg, sizeof(ap_msg),
+                         "AP_INFO_POST_IP ssid=%s channel=%u rssi=%d authmode=%u bssid=%02X:%02X:%02X:%02X:%02X:%02X",
+                         (const char*)ap.ssid,
+                         ap.primary,
+                         ap.rssi,
+                         (unsigned)ap.authmode,
+                         ap.bssid[0], ap.bssid[1], ap.bssid[2], ap.bssid[3], ap.bssid[4], ap.bssid[5]);
+                _instance->logEvent(ap_msg);
+            } else {
+                char ap_err[96];
+                snprintf(ap_err, sizeof(ap_err), "AP_INFO_POST_IP error=%d", (int)err);
+                _instance->logEvent(ap_err);
+            }
             _instance->_state = WIFI_STATE_CONNECTED;
             break;
         }

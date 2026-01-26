@@ -8,6 +8,7 @@
 #include "signalk_binding.h"
 #include "../include/instrument_data.h"
 #include "../include/signalk_client.h"
+#include "signalk_binding_macros.h"
 
 // Forward declarations for conversion functions
 extern float convert_identity(float x);
@@ -16,8 +17,11 @@ extern float convert_rad_to_deg(float x);
 extern float convert_kelvin_to_celsius(float x);
 
 // Forward declarations for widget getters
+// (Implemented in src/user/widget_getters.cpp)
 extern lv_obj_t* get_widget_ui_aws(void);
 extern lv_obj_t* get_widget_ui_sog(void);
+extern lv_obj_t* get_widget_ui_sog_avg(void);
+extern lv_obj_t* get_widget_ui_sog_max(void);
 extern lv_obj_t* get_widget_ui_depth(void);
 extern lv_obj_t* get_widget_ui_cog(void);
 extern lv_obj_t* get_widget_ui_heading(void);
@@ -29,29 +33,31 @@ extern lv_obj_t* get_widget_null(void);
 // We'll use a helper function in instrument_data.cpp to update values
 extern InstrumentData* instrumentDataGetPtr(void);
 
-// Helper function to get pointer to InstrumentData (defined in instrument_data.cpp)
-// This allows the metadata system to directly update storage
-InstrumentData* instrumentDataGetPtr(void);
-
 // PROGMEM string constants
-static const char PROGMEM path_wind_speed_apparent[] = "environment.wind.speedApparent";
-static const char PROGMEM path_wind_angle_apparent[] = "environment.wind.angleApparent";
-static const char PROGMEM path_wind_speed_true[] = "environment.wind.speedTrue";
-static const char PROGMEM path_wind_direction_true[] = "environment.wind.directionTrue";
-static const char PROGMEM path_nav_sog[] = "navigation.speedOverGround";
-static const char PROGMEM path_nav_cog[] = "navigation.courseOverGroundTrue";
-static const char PROGMEM path_nav_heading[] = "navigation.headingTrue";
-static const char PROGMEM path_depth_below_keel[] = "environment.depth.belowKeel";
-static const char PROGMEM path_depth_below_transducer[] = "environment.depth.belowTransducer";
+DEFINE_BINDING_PATH(wind_speed_apparent, "environment.wind.speedApparent")
+DEFINE_BINDING_PATH(wind_angle_apparent, "environment.wind.angleApparent")
+DEFINE_BINDING_PATH(wind_speed_true, "environment.wind.speedTrue")
+DEFINE_BINDING_PATH(wind_direction_true, "environment.wind.directionTrue")
+DEFINE_BINDING_PATH(nav_sog, "navigation.speedOverGround")
+// NOTE: OpenPlotter is currently publishing these as navigation.speedMax / navigation.speedAverage
+// (not navigation.speedOverGround.max/avg). Bind to the real observed paths.
+DEFINE_BINDING_PATH(nav_sog_max, "navigation.speedMax")
+DEFINE_BINDING_PATH(nav_sog_avg, "navigation.speedAverage")
+DEFINE_BINDING_PATH(nav_cog, "navigation.courseOverGroundTrue")
+DEFINE_BINDING_PATH(nav_heading, "navigation.headingTrue")
+DEFINE_BINDING_PATH(depth_below_keel, "environment.depth.belowKeel")
+DEFINE_BINDING_PATH(depth_below_transducer, "environment.depth.belowTransducer")
 
-static const char PROGMEM widget_ui_aws[] = "ui_aws";
-static const char PROGMEM widget_ui_sog[] = "ui_sog";
-static const char PROGMEM widget_ui_depth[] = "ui_depth";
-static const char PROGMEM widget_ui_cog[] = "ui_cog";
-static const char PROGMEM widget_ui_heading[] = "ui_heading";
-static const char PROGMEM widget_ui_awa[] = "ui_awa";
-static const char PROGMEM widget_ui_tws[] = "ui_tws";
-static const char PROGMEM widget_ui_twd[] = "ui_twd";
+DEFINE_BINDING_WIDGET(ui_aws)
+DEFINE_BINDING_WIDGET(ui_sog)
+DEFINE_BINDING_WIDGET(ui_sog_max)
+DEFINE_BINDING_WIDGET(ui_sog_avg)
+DEFINE_BINDING_WIDGET(ui_depth)
+DEFINE_BINDING_WIDGET(ui_cog)
+DEFINE_BINDING_WIDGET(ui_heading)
+DEFINE_BINDING_WIDGET(ui_awa)
+DEFINE_BINDING_WIDGET(ui_tws)
+DEFINE_BINDING_WIDGET(ui_twd)
 
 static const char PROGMEM format_float1[] = "%.1f";
 static const char PROGMEM format_float0[] = "%.0f";
@@ -64,116 +70,25 @@ static const char PROGMEM unit_empty[] = "";
 // Note: Strings are in PROGMEM, but array is in RAM so we can initialize pointers
 static SignalKBinding bindings[] = {
     // Wind Data
-    {
-        path_wind_speed_apparent,
-        widget_ui_aws,
-        nullptr,  // Will be set in init
-        nullptr,  // Will be set in init
-        convert_ms_to_knots,
-        format_float1,
-        unit_empty,
-        false,
-        get_widget_ui_aws
-    },
-    {
-        path_wind_angle_apparent,
-        widget_ui_awa,  // Note: Currently handled via scale pointer, not label
-        nullptr,  // No direct storage (handled separately)
-        nullptr,  // Will be set in init
-        convert_rad_to_deg,
-        format_float0,
-        unit_deg,
-        true,
-        get_widget_null  // AWA uses scale pointer, not label
-    },
-    {
-        path_wind_speed_true,
-        widget_ui_tws,
-        nullptr,  // Will be set in init
-        nullptr,  // Will be set in init
-        convert_ms_to_knots,
-        format_float1,
-        unit_kts,
-        false,
-        get_widget_null  // Not displayed yet
-    },
-    {
-        path_wind_direction_true,
-        widget_ui_twd,  // Note: Currently handled via scale pointer
-        nullptr,
-        nullptr,  // Will be set in init
-        convert_rad_to_deg,
-        format_float0,
-        unit_deg,
-        true,
-        get_widget_null  // TWD uses scale pointer
-    },
+    BINDING_ENTRY(wind_speed_apparent, ui_aws, convert_ms_to_knots, format_float1, unit_empty, false),
+    BINDING_ENTRY_WITH_GETTER(wind_angle_apparent, ui_awa, convert_rad_to_deg, format_float0, unit_deg, true, get_widget_null),   // scale pointer
+    BINDING_ENTRY_WITH_GETTER(wind_speed_true, ui_tws, convert_ms_to_knots, format_float1, unit_kts, false, get_widget_null),      // not displayed yet
+    BINDING_ENTRY_WITH_GETTER(wind_direction_true, ui_twd, convert_rad_to_deg, format_float0, unit_deg, true, get_widget_null),    // scale pointer
     
     // Navigation Data
-    {
-        path_nav_sog,
-        widget_ui_sog,
-        nullptr,  // Will be set in init
-        nullptr,  // Will be set in init
-        convert_ms_to_knots,
-        format_float1,
-        unit_empty,
-        false,
-        get_widget_ui_sog
-    },
-    {
-        path_nav_cog,
-        widget_ui_cog,
-        nullptr,  // Will be set in init
-        nullptr,  // Will be set in init
-        convert_rad_to_deg,
-        format_float0,
-        unit_deg,
-        true,
-        get_widget_ui_cog
-    },
-    {
-        path_nav_heading,
-        widget_ui_heading,
-        nullptr,  // Will be set in init
-        nullptr,  // Will be set in init
-        convert_rad_to_deg,
-        format_float0,
-        unit_deg,
-        true,
-        get_widget_ui_heading
-    },
+    BINDING_ENTRY(nav_sog, ui_sog, convert_ms_to_knots, format_float1, unit_empty, false),
+    BINDING_ENTRY(nav_sog_max, ui_sog_max, convert_ms_to_knots, format_float1, unit_empty, false),
+    BINDING_ENTRY(nav_sog_avg, ui_sog_avg, convert_ms_to_knots, format_float1, unit_empty, false),
+    BINDING_ENTRY(nav_cog, ui_cog, convert_rad_to_deg, format_float0, unit_deg, true),
+    BINDING_ENTRY(nav_heading, ui_heading, convert_rad_to_deg, format_float0, unit_deg, true),
     
     // Depth Data
-    {
-        path_depth_below_keel,
-        widget_ui_depth,
-        nullptr,  // Will be set in init
-        nullptr,  // Will be set in init
-        convert_identity,  // Already in meters
-        format_float1,
-        unit_m,
-        false,
-        get_widget_ui_depth
-    },
-    {
-        path_depth_below_transducer,
-        widget_ui_depth,  // Same widget as belowKeel
-        nullptr,  // Will be set in init
-        nullptr,  // Will be set in init
-        convert_identity,
-        format_float1,
-        unit_m,
-        false,
-        get_widget_ui_depth
-    },
+    BINDING_ENTRY(depth_below_keel, ui_depth, convert_identity, format_float1, unit_m, false),
+    BINDING_ENTRY(depth_below_transducer, ui_depth, convert_identity, format_float1, unit_m, false),
     
     // End marker
     { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, false, nullptr }
 };
-
-// Helper function declaration - implemented in instrument_data.cpp
-extern InstrumentData* instrumentDataGetPtr(void);
 
 // Implementation functions
 const SignalKBinding* signalkBindingGetByPath(const char* path) {
@@ -288,39 +203,16 @@ void signalkBindingInit(void) {
     for (int i = 0; bindings[i].signalk_path != nullptr; i++) {
         const char* path = bindings[i].signalk_path;
         
-        if (strcmp_P(path, path_wind_speed_apparent) == 0) {
-            bindings[i].storage_ptr = &data_ptr->aws_knots;
-            bindings[i].valid_ptr = &data_ptr->wind_valid;
-        }
-        else if (strcmp_P(path, path_wind_angle_apparent) == 0) {
-            bindings[i].storage_ptr = nullptr;  // Handled separately (scale pointer)
-            bindings[i].valid_ptr = &data_ptr->wind_valid;
-        }
-        else if (strcmp_P(path, path_wind_speed_true) == 0) {
-            bindings[i].storage_ptr = &data_ptr->tws_knots;
-            bindings[i].valid_ptr = &data_ptr->wind_valid;
-        }
-        else if (strcmp_P(path, path_wind_direction_true) == 0) {
-            bindings[i].storage_ptr = nullptr;  // Handled separately (scale pointer)
-            bindings[i].valid_ptr = &data_ptr->wind_valid;
-        }
-        else if (strcmp_P(path, path_nav_sog) == 0) {
-            bindings[i].storage_ptr = &data_ptr->sog_knots;
-            bindings[i].valid_ptr = &data_ptr->nav_valid;
-        }
-        else if (strcmp_P(path, path_nav_cog) == 0) {
-            bindings[i].storage_ptr = &data_ptr->cog_degrees;
-            bindings[i].valid_ptr = &data_ptr->nav_valid;
-        }
-        else if (strcmp_P(path, path_nav_heading) == 0) {
-            bindings[i].storage_ptr = &data_ptr->heading_degrees;
-            bindings[i].valid_ptr = &data_ptr->nav_valid;
-        }
-        else if (strcmp_P(path, path_depth_below_keel) == 0 || 
-                 strcmp_P(path, path_depth_below_transducer) == 0) {
-            bindings[i].storage_ptr = &data_ptr->depth_meters;
-            bindings[i].valid_ptr = &data_ptr->depth_valid;
-        }
+        INIT_BINDING_WIRING_IF(wind_speed_apparent, aws_knots, wind_valid)
+        INIT_BINDING_WIRING_ELSEIF_NO_STORAGE(wind_angle_apparent, wind_valid)   // scale pointer
+        INIT_BINDING_WIRING_ELSEIF(wind_speed_true, tws_knots, wind_valid)
+        INIT_BINDING_WIRING_ELSEIF_NO_STORAGE(wind_direction_true, wind_valid)   // scale pointer
+        INIT_BINDING_WIRING_ELSEIF(nav_sog, sog_knots, nav_valid)
+        INIT_BINDING_WIRING_ELSEIF(nav_sog_max, sog_max_knots, nav_valid)
+        INIT_BINDING_WIRING_ELSEIF(nav_sog_avg, sog_avg_knots, nav_valid)
+        INIT_BINDING_WIRING_ELSEIF(nav_cog, cog_degrees, nav_valid)
+        INIT_BINDING_WIRING_ELSEIF(nav_heading, heading_degrees, nav_valid)
+        INIT_BINDING_WIRING_ELSEIF_OR2(depth_below_keel, depth_below_transducer, depth_meters, depth_valid)
     }
     
     Serial.printf("[BINDING] Initialized %d bindings\n", signalkBindingGetCount());

@@ -17,6 +17,7 @@
 #include "display_manager.h"
 #include "signalk_client.h"
 #include "instrument_data.h"
+#include "user/boot_console.h"
 
 // ============================================================================
 // Global Instances
@@ -32,6 +33,20 @@ DisplayManager displayManager;
 unsigned long boot_time = 0;
 bool display_initialized = false;
 bool signalk_initialized = false;
+bool post_wifi_initialized = false;
+
+static BootConsole bootConsole;
+static bool boot_console_active = true;
+static bool post_wifi_init_pending = false;
+static unsigned long post_wifi_init_ready_at_ms = 0;
+static unsigned long last_boot_fail_render_ms = 0;
+static bool boot_console_display_ready = false;
+
+// Forward declarations (used by WiFi-first deferred init helper)
+void onDisplayStateChange(DisplayState state);
+void onDisplayFlushComplete();
+void onSignalKData(const String& path, const SignalKValue& value);
+void onSignalKStateChange(SignalKState state, const String& message);
 
 // ============================================================================
 // WiFi Callbacks
@@ -48,10 +63,19 @@ void onWiFiStateChange(WiFiConnectionState state, const char* message) {
             Serial.printf("  MAC: %s\n", wifiManager.getMacAddress().c_str());
             Serial.println();
             
-            // Auto-connect to SignalK when WiFi connects
-            if (signalk_initialized && !signalkClient.isConnected()) {
-                Serial.println("[APP] WiFi up - connecting to SignalK...");
-                signalkClient.connect();
+            // If we're still on the boot console, schedule the full UI bring-up.
+            // Avoid doing heavy work in this callback (WiFi task timing sensitive).
+            if (boot_console_active) {
+                post_wifi_init_pending = true;
+                post_wifi_init_ready_at_ms = millis() + 1000;
+                bootConsole.setStatus("WiFi: connected (UI in 1s)...", true);
+                Serial.println("[APP] WiFi connected - starting UI in 1s");
+            } else {
+                // Auto-connect to SignalK when WiFi connects
+                if (signalk_initialized && !signalkClient.isConnected()) {
+                    Serial.println("[APP] WiFi up - connecting to SignalK...");
+                    signalkClient.connect();
+                }
             }
             break;
             
@@ -70,6 +94,115 @@ void onWiFiStateChange(WiFiConnectionState state, const char* message) {
         default:
             break;
     }
+}
+
+static void onWiFiProgress(const char* stage, const char* details, int progress_percent, int8_t rssi) {
+    (void)progress_percent;
+    if (!boot_console_active) return;
+
+    // Keep screen updates rare during WiFi handshake.
+    // IMPORTANT: We may not even have the display initialized yet. We buffer lines and only
+    // start rendering once the minimal display is brought up (after a delay, if needed).
+    bool render_now = false;
+    if (boot_console_display_ready) {
+        if (strcmp(stage, "CONNECTED") == 0) {
+            render_now = true;
+        } else if (strcmp(stage, "FAILED") == 0) {
+            const unsigned long now = millis();
+            if (now - last_boot_fail_render_ms > 30000) { // at most once per 30s
+                last_boot_fail_render_ms = now;
+                render_now = true;
+            }
+        }
+    }
+
+    // Keep lines short to fit a single line on e-paper (no wrapping).
+    String line = String("[WiFi] ") + stage;
+    if (rssi != 0) {
+        line += " rssi=";
+        line += String((int)rssi);
+    }
+    // Only include verbose details when rendering final success/failure (and display is ready).
+    if ((strcmp(stage, "CONNECTED") == 0 || strcmp(stage, "FAILED") == 0) && details && strlen(details) > 0) {
+        bootConsole.logLine(line, false);
+        bootConsole.logLine(String(details), render_now);
+    } else {
+        bootConsole.logLine(line, render_now);
+    }
+
+    if (strcmp(stage, "SCANNING") == 0) bootConsole.setStatus("WiFi: scanning...", false);
+    if (strcmp(stage, "CONNECTING") == 0) bootConsole.setStatus("WiFi: connecting...", false);
+    if (strcmp(stage, "TARGET_FOUND") == 0) bootConsole.setStatus("WiFi: AP found", false);
+    if (strcmp(stage, "CONNECTED") == 0) bootConsole.setStatus("WiFi: connected", render_now);
+    if (strcmp(stage, "FAILED") == 0) bootConsole.setStatus("WiFi: failed (retrying)", render_now);
+}
+
+// ============================================================================
+// Post-WiFi initialization (WiFi-first boot)
+// ============================================================================
+
+static void initAfterWiFiUp() {
+    // Only run once
+    if (post_wifi_initialized) return;
+
+    // Require a real IP address before doing any display/LVGL work
+    if (WiFi.status() != WL_CONNECTED) return;
+    if (WiFi.localIP() == IPAddress(0, 0, 0, 0)) return;
+
+    // If boot console is active, delay full UI bring-up to avoid interfering with WiFi.
+    if (boot_console_active) {
+        if (!post_wifi_init_pending) {
+            post_wifi_init_pending = true;
+            post_wifi_init_ready_at_ms = millis() + 1000;
+            bootConsole.setStatus("WiFi: connected (UI in 1s)...", true);
+        }
+        if ((long)(millis() - post_wifi_init_ready_at_ms) < 0) {
+            return;
+        }
+    }
+
+    post_wifi_initialized = true;
+
+    // ========================================================================
+    // Initialize Display (deferred until WiFi is up)
+    // ========================================================================
+    Serial.println("[INIT] WiFi up - starting display manager...");
+    displayManager.onStateChange(onDisplayStateChange);
+    displayManager.onFlushComplete(onDisplayFlushComplete);
+
+    // If we already did minimal display init for the boot console, this will only
+    // initialize LVGL+EEZ on top of existing hardware init.
+    if (displayManager.begin()) {
+        display_initialized = true;
+        Serial.println("[INIT] Display ready!");
+        Serial.printf("[INIT] Display size: %dx%d\n", DISPLAY_WIDTH, DISPLAY_HEIGHT);
+    } else {
+        Serial.println("[INIT] WARNING: Display initialization failed");
+    }
+
+    // Initialize instrument data handler (needs LVGL/objects to exist for some extensions)
+    instrumentDataInit();
+
+    Serial.printf("Free Heap after display: %d bytes\n\n", ESP.getFreeHeap());
+
+    // ========================================================================
+    // Initialize SignalK Client (deferred until WiFi is up)
+    // ========================================================================
+    Serial.println("[INIT] WiFi up - starting SignalK client...");
+    signalkClient.onDataReceived(onSignalKData);
+    signalkClient.onStateChange(onSignalKStateChange);
+
+    if (signalkClient.begin()) {
+        signalk_initialized = true;
+        Serial.println("[INIT] SignalK client initialized");
+        signalkClient.connect();
+    } else {
+        Serial.println("[INIT] WARNING: SignalK initialization failed");
+    }
+
+    Serial.printf("Free Heap after SignalK: %d bytes\n\n", ESP.getFreeHeap());
+
+    boot_console_active = false;
 }
 
 // ============================================================================
@@ -144,30 +277,14 @@ void setup() {
     Serial.println();
     
     // ========================================================================
-    // Initialize Display (before WiFi to see status on screen)
-    // ========================================================================
-    Serial.println("[INIT] Starting display manager...");
-    displayManager.onStateChange(onDisplayStateChange);
-    displayManager.onFlushComplete(onDisplayFlushComplete);
-    
-    if (displayManager.begin()) {
-        display_initialized = true;
-        Serial.println("[INIT] Display ready!");
-        Serial.printf("[INIT] Display size: %dx%d\n", DISPLAY_WIDTH, DISPLAY_HEIGHT);
-    } else {
-        Serial.println("[INIT] WARNING: Display initialization failed");
-    }
-    
-    // Initialize instrument data handler
-    instrumentDataInit();
-    
-    Serial.printf("Free Heap after display: %d bytes\n\n", ESP.getFreeHeap());
-    
-    // ========================================================================
-    // Initialize WiFi
+    // Initialize WiFi (boot console stays up until connected)
     // ========================================================================
     Serial.println("[INIT] Starting WiFi manager...");
     wifiManager.setConnectionCallback(onWiFiStateChange);
+    wifiManager.setProgressCallback(onWiFiProgress);
+    bootConsole.showHeader("TikiRemote");
+    bootConsole.setStatus("WiFi: starting...", false);
+    bootConsole.logLine("Booting...", false);
     wifiManager.begin();
     
 #if ENABLE_WIFI_STRESS_TEST
@@ -182,29 +299,8 @@ void setup() {
     }
     
     Serial.printf("Free Heap after WiFi: %d bytes\n\n", ESP.getFreeHeap());
-    
-    // ========================================================================
-    // Initialize SignalK Client
-    // ========================================================================
-    Serial.println("[INIT] Starting SignalK client...");
-    signalkClient.onDataReceived(onSignalKData);
-    signalkClient.onStateChange(onSignalKStateChange);
-    
-    if (signalkClient.begin()) {
-        signalk_initialized = true;
-        Serial.println("[INIT] SignalK client initialized");
-        
-        // Connect to SignalK server if WiFi is already connected
-        if (wifiManager.isConnected()) {
-            signalkClient.connect();
-        }
-    } else {
-        Serial.println("[INIT] WARNING: SignalK initialization failed");
-    }
-    
-    Serial.printf("Free Heap after SignalK: %d bytes\n\n", ESP.getFreeHeap());
-    
-    Serial.println("[INIT] Setup complete, entering main loop\n");
+
+    Serial.println("[INIT] Setup complete (WiFi-first), entering main loop\n");
 }
 
 // ============================================================================
@@ -219,25 +315,53 @@ void loop() {
     
     // Handle WiFi (reconnection, status checks, RSSI sampling)
     wifiManager.loop();
+
+    // Bring up a minimal boot console screen only if WiFi isn't up quickly.
+    // This avoids any e-paper work during the critical initial WiFi handshake.
+    if (boot_console_active && !boot_console_display_ready && !wifiManager.isConnected()) {
+        if (millis() > 3000) {
+            Serial.println("[BOOT] WiFi not connected after 3s - starting minimal display console...");
+            displayManager.onStateChange(onDisplayStateChange);
+            displayManager.onFlushComplete(onDisplayFlushComplete);
+            if (displayManager.beginMinimal()) {
+                display_initialized = true;
+                bootConsole.begin(displayManager.getGxEPD2Display());
+                boot_console_display_ready = true;
+                bootConsole.setStatus("WiFi: connecting...", true); // first render
+            } else {
+                Serial.println("[BOOT] WARNING: Display minimal init failed");
+                boot_console_active = false;
+            }
+        }
+    }
+
+    // If WiFi is up and we have an IP, initialize the rest of the app (once)
+    initAfterWiFiUp();
     
     // Handle SignalK (reconnection, data staleness)
     if (signalk_initialized) {
         signalkClient.loop();
     }
     
-    // Handle display updates
-    if (display_initialized) {
+    // Minimize UI work while WiFi is not connected to avoid timing pressure
+    bool wifi_connected = wifiManager.isConnected();
+    bool allow_ui_updates = wifi_connected || instrumentDataIsValid();
+    
+    // Handle display updates only when we have data or WiFi is up
+    if (display_initialized && allow_ui_updates) {
         displayManager.loop();
     }
     
-    // Update instrument UI (every 500ms when connected)
-    if (display_initialized && signalk_initialized && now - last_ui_update >= 500) {
+    // Update instrument UI (every 500ms when connected/valid)
+    if (display_initialized && signalk_initialized && allow_ui_updates
+        && now - last_ui_update >= 500) {
         last_ui_update = now;
         instrumentDataUpdateUI();
     }
     
     // Periodic display refresh (every DISPLAY_UPDATE_INTERVAL_MS)
-    if (display_initialized && now - last_display_refresh >= DISPLAY_UPDATE_INTERVAL_MS) {
+    if (display_initialized && allow_ui_updates
+        && now - last_display_refresh >= DISPLAY_UPDATE_INTERVAL_MS) {
         last_display_refresh = now;
         displayManager.refresh();
     }
