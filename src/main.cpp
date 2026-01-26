@@ -225,8 +225,15 @@ void onDisplayFlushComplete() {
 // ============================================================================
 
 void onSignalKData(const String& path, const SignalKValue& value) {
-    // Route data to instrument handler for UI updates
-    instrumentDataHandleSignalK(path, value);
+    // Handle datetime as string (special case)
+    if (path == "navigation.datetime" && value.is_string) {
+        Serial.printf("[SK] navigation.datetime = %s\n", value.string_value.c_str());
+        extern void instrumentDataHandleDateTime(const String& utc_datetime_string);
+        instrumentDataHandleDateTime(value.string_value);
+    } else {
+        // Route data to instrument handler for UI updates
+        instrumentDataHandleSignalK(path, value);
+    }
     
     // Log received data (can be disabled for production)
 #if DEBUG_SIGNALK

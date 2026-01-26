@@ -9,6 +9,7 @@
 #include "ui/screens.h"
 #include "user/screen_extensions.h"
 #include "signalk_binding.h"
+#include "datetime_utils.h"
 #include <lvgl.h>
 
 // Forward declaration - custom_objects is defined in screen_extensions.c
@@ -98,6 +99,29 @@ void instrumentDataHandleSignalK(const String& path, const SignalKValue& value) 
     }
 }
 
+// Handle datetime string (called from SignalK string value callback)
+void instrumentDataHandleDateTime(const String& utc_datetime_string) {
+    if (_data_mutex == nullptr) return;
+    
+    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+        _instrument_data.last_update = millis();
+        
+        // Parse UTC timestamp and format as BST time and date
+        if (parseAndFormatUTC(utc_datetime_string, 
+                              _instrument_data.time_string, sizeof(_instrument_data.time_string),
+                              _instrument_data.date_string, sizeof(_instrument_data.date_string))) {
+            _instrument_data.datetime_valid = true;
+        } else {
+            // Invalid timestamp
+            strcpy(_instrument_data.time_string, "--:--");
+            strcpy(_instrument_data.date_string, "-- --:--:--");
+            _instrument_data.datetime_valid = false;
+        }
+        
+        xSemaphoreGive(_data_mutex);
+    }
+}
+
 // ============================================================================
 // UI Update
 // ============================================================================
@@ -116,6 +140,27 @@ void instrumentDataUpdateUI() {
     // Update widgets via optimized metadata system
     // Uses pointer offset math instead of strcmp_P - much faster
     signalkBindingUpdateAllWidgets();
+    
+    // Update date/time widgets (handled separately as strings)
+    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        if (_instrument_data.datetime_valid) {
+            extern lv_obj_t* get_widget_ui_time(void);
+            extern lv_obj_t* get_widget_ui_date(void);
+            
+            lv_obj_t* time_widget = get_widget_ui_time();
+            lv_obj_t* date_widget = get_widget_ui_date();
+            
+            if (time_widget != nullptr) {
+                lv_label_set_text(time_widget, _instrument_data.time_string);
+            }
+            if (date_widget != nullptr) {
+                lv_label_set_text(date_widget, _instrument_data.date_string);
+            }
+        }
+        xSemaphoreGive(_data_mutex);
+    }
+    
+    // TODO: Update voltage gauge - need proper LVGL scale needle implementation
     
     if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
         const int16_t marker_size = 2;  // Width of wind direction marker on scale

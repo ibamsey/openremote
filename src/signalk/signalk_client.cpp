@@ -25,15 +25,23 @@ void InstrumentData::reset() {
     
     // Navigation
     RESET_BINDING_FIELD(sog_knots, nav_valid);
-    sog_max_knots = 0.0f;
-    sog_avg_knots = 0.0f;
-    cog_degrees = 0.0f;
-    heading_degrees = 0.0f;
+    RESET_BINDING_FIELD(sog_max_knots, nav_valid);
+    RESET_BINDING_FIELD(sog_avg_knots, nav_valid);
+    RESET_BINDING_FIELD(cog_degrees, nav_valid);
+    RESET_BINDING_FIELD(heading_degrees, nav_valid);
     latitude = 0.0f;
     longitude = 0.0f;
     
     // Depth
     RESET_BINDING_FIELD(depth_meters, depth_valid);
+    
+    // Electrical
+    RESET_BINDING_FIELD(battery_voltage, electrical_valid);
+    
+    // Date/Time
+    strcpy(date_string, "-- --:--:--");
+    strcpy(time_string, "--:--");
+    datetime_valid = false;
     
     last_update = 0;
 }
@@ -115,6 +123,7 @@ bool SignalKClient::begin() {
 #if SIGNALK_ENABLE_DEPTH_DATA
     subscribeToDepthData();
 #endif
+    subscribeToElectricalData();
     
     Serial.printf("[SIGNALK] %d paths subscribed\n", _subscribed_paths.size());
     return true;
@@ -144,11 +153,16 @@ void SignalKClient::subscribeToNavigationData() {
     addSubscription("navigation.courseOverGroundTrue");
     addSubscription("navigation.headingTrue");
     addSubscription("navigation.position");
+    addSubscription("navigation.datetime");
 }
 
 void SignalKClient::subscribeToDepthData() {
     addSubscription("environment.depth.belowKeel");
     addSubscription("environment.depth.belowTransducer");
+}
+
+void SignalKClient::subscribeToElectricalData() {
+    addSubscription("electrical.batteries.house.voltage");
 }
 
 // ============================================================================
@@ -563,6 +577,7 @@ void SignalKClient::_checkDataStaleness() {
             _instrument_data.wind_valid = false;
             _instrument_data.nav_valid = false;
             _instrument_data.depth_valid = false;
+            _instrument_data.electrical_valid = false;
         }
         
         xSemaphoreGive(_data_mutex);
@@ -577,6 +592,7 @@ void SignalKClient::_invalidateAllData() {
         _instrument_data.wind_valid = false;
         _instrument_data.nav_valid = false;
         _instrument_data.depth_valid = false;
+        _instrument_data.electrical_valid = false;
         
         xSemaphoreGive(_data_mutex);
     }

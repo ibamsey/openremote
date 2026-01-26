@@ -37,3 +37,7 @@ DEFINE_WIDGET_GETTER_EXPR(null, nullptr)
 DEFINE_WIDGET_GETTER_EXPR(ui_depth, nullptr)
 DEFINE_WIDGET_GETTER_EXPR(ui_heading, nullptr)
 DEFINE_WIDGET_GETTER_EXPR(ui_status, nullptr)
+DEFINE_WIDGET_GETTER_EXPR(ui_date, nullptr)  // Create in EEZ Studio as "ui_date"
+
+// ui_time exists in EEZ-generated code
+DEFINE_EEZ_WIDGET_GETTER(ui_time)

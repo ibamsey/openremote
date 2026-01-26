@@ -61,6 +61,7 @@ DEFINE_BINDING_WIDGET(ui_twd)
 
 static const char PROGMEM format_float1[] = "%.1f";
 static const char PROGMEM format_float0[] = "%.0f";
+static const char PROGMEM format_deg3[] = "%03.0f";  // 3-digit zero-padded (e.g., "005")
 static const char PROGMEM unit_kts[] = " kts";
 static const char PROGMEM unit_deg[] = "°";
 static const char PROGMEM unit_m[] = " m";
@@ -79,7 +80,7 @@ static SignalKBinding bindings[] = {
     BINDING_ENTRY(nav_sog, ui_sog, convert_ms_to_knots, format_float1, unit_empty, false),
     BINDING_ENTRY(nav_sog_max, ui_sog_max, convert_ms_to_knots, format_float1, unit_empty, false),
     BINDING_ENTRY(nav_sog_avg, ui_sog_avg, convert_ms_to_knots, format_float1, unit_empty, false),
-    BINDING_ENTRY(nav_cog, ui_cog, convert_rad_to_deg, format_float0, unit_deg, true),
+    BINDING_ENTRY(nav_cog, ui_cog, convert_rad_to_deg, format_deg3, unit_empty, true),
     BINDING_ENTRY(nav_heading, ui_heading, convert_rad_to_deg, format_float0, unit_deg, true),
     
     // Depth Data

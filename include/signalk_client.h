@@ -135,6 +135,15 @@ struct InstrumentData {
     float depth_meters;     // Depth below keel/transducer
     bool depth_valid;
     
+    // Electrical data
+    float battery_voltage;  // House battery voltage
+    bool electrical_valid;
+    
+    // Date/Time data (formatted strings)
+    char date_string[16];   // Format: "Ddd dd:mm:yy" (e.g., "Mon 26:01:26")
+    char time_string[6];    // Format: "HH:MM" (24hr, BST adjusted)
+    bool datetime_valid;
+    
     // Metadata
     unsigned long last_update;
     
@@ -167,6 +176,7 @@ public:
     void subscribeToWindData();
     void subscribeToNavigationData();
     void subscribeToDepthData();
+    void subscribeToElectricalData();
     
     // Data access (thread-safe)
     bool getValue(const String& path, SignalKValue& value);

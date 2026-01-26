@@ -48,6 +48,9 @@ void instrumentDataInit();
 // Handle incoming SignalK data (call from SignalK data callback)
 void instrumentDataHandleSignalK(const String& path, const SignalKValue& value);
 
+// Handle datetime string (call from SignalK string value callback)
+void instrumentDataHandleDateTime(const String& utc_datetime_string);
+
 // Update the UI with current instrument data (call periodically from loop())
 void instrumentDataUpdateUI();
 
