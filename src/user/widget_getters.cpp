@@ -27,6 +27,10 @@ DEFINE_EEZ_WIDGET_GETTER(ui_sog_max)
 
 DEFINE_EEZ_WIDGET_GETTER(ui_cog)
 
+// ui_date and ui_time exist in EEZ-generated code
+DEFINE_EEZ_WIDGET_GETTER(ui_date)
+DEFINE_EEZ_WIDGET_GETTER(ui_time)
+
 // ============================================================================
 // Null getter for widgets not yet created or handled separately
 // ============================================================================
@@ -37,7 +41,3 @@ DEFINE_WIDGET_GETTER_EXPR(null, nullptr)
 DEFINE_WIDGET_GETTER_EXPR(ui_depth, nullptr)
 DEFINE_WIDGET_GETTER_EXPR(ui_heading, nullptr)
 DEFINE_WIDGET_GETTER_EXPR(ui_status, nullptr)
-DEFINE_WIDGET_GETTER_EXPR(ui_date, nullptr)  // Create in EEZ Studio as "ui_date"
-
-// ui_time exists in EEZ-generated code
-DEFINE_EEZ_WIDGET_GETTER(ui_time)
