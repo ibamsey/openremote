@@ -194,6 +194,7 @@ private:
     // Connection state
     SignalKState _state;
     unsigned long _last_connection_attempt;
+    unsigned long _last_data_received;
     unsigned long _reconnect_delay;
     int _connection_attempts;
     
@@ -219,6 +220,7 @@ private:
     void _sendSubscription();
     void _handleReconnection();
     void _checkDataStaleness();
+    void _checkConnectionHealth();
     void _invalidateAllData();
     void _updateInstrumentData(const String& path, float value);
     

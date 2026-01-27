@@ -64,6 +64,7 @@ SignalKClient::SignalKClient()
     : _ws_client(nullptr)
     , _state(SK_DISCONNECTED)
     , _last_connection_attempt(0)
+    , _last_data_received(0)
     , _reconnect_delay(SIGNALK_RECONNECT_DELAY_MS)
     , _connection_attempts(0)
     , _data_callback(nullptr)
@@ -250,6 +251,7 @@ const char* SignalKClient::getStateString() const {
 void SignalKClient::loop() {
     _handleReconnection();
     _checkDataStaleness();
+    _checkConnectionHealth();
 }
 
 // ============================================================================
@@ -302,6 +304,7 @@ void SignalKClient::_handleWebSocketEvent(int32_t event_id, void* event_data) {
             _setState(SK_CONNECTED, "Connected to SignalK server");
             _connection_attempts = 0;
             _reconnect_delay = SIGNALK_RECONNECT_DELAY_MS;
+            _last_data_received = millis();  // Reset health check timer
             
             // Send subscriptions after short delay
             delay(100);
@@ -413,6 +416,9 @@ void SignalKClient::_storeValue(const String& path, float value, const String& s
         cached.timestamp = timestamp;
         cached.is_string = false;
         cached.valid = true;
+        
+        // Update last data received timestamp for connection health check
+        _last_data_received = millis();
         
         xSemaphoreGive(_data_mutex);
         
@@ -610,5 +616,34 @@ void SignalKClient::_setState(SignalKState new_state, const String& message) {
         if (_state_callback) {
             _state_callback(_state, message);
         }
+    }
+}
+
+// ============================================================================
+// Connection Health Check
+// ============================================================================
+
+void SignalKClient::_checkConnectionHealth() {
+    // Only check if we think we're connected
+    if (_state != SK_CONNECTED) return;
+    
+    unsigned long now = millis();
+    
+    // If no data received for SIGNALK_CONNECTION_TIMEOUT_MS, connection is dead
+    if (_last_data_received > 0 && (now - _last_data_received) > SIGNALK_CONNECTION_TIMEOUT_MS) {
+        Serial.printf("[SIGNALK] Connection health check FAILED: no data for %lu ms\n", 
+                      now - _last_data_received);
+        Serial.println("[SIGNALK] Forcing reconnection...");
+        
+        // Force disconnect and trigger reconnection
+        if (_ws_client != nullptr) {
+            esp_websocket_client_stop(_ws_client);
+            esp_websocket_client_destroy(_ws_client);
+            _ws_client = nullptr;
+        }
+        
+        _setState(SK_RECONNECTING, "Connection timeout - no data received");
+        _invalidateAllData();
+        _last_data_received = 0;  // Reset to avoid repeated triggers
     }
 }

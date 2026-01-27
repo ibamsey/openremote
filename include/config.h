@@ -44,6 +44,9 @@
 #define SIGNALK_MIN_SUBSCRIPTION_PERIOD_MS 100
 #define SIGNALK_DATA_STALE_THRESHOLD_MS 60000
 
+// Connection health check - force reconnect if no data received for this long
+#define SIGNALK_CONNECTION_TIMEOUT_MS 30000
+
 // Data subscriptions (1 = enabled, 0 = disabled)
 #define SIGNALK_ENABLE_WIND_DATA 1
 #define SIGNALK_ENABLE_NAV_DATA 1
