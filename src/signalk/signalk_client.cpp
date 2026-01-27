@@ -312,7 +312,8 @@ void SignalKClient::_handleWebSocketEvent(int32_t event_id, void* event_data) {
             break;
             
         case WEBSOCKET_EVENT_DISCONNECTED:
-            Serial.println("[SIGNALK] WebSocket disconnected");
+            Serial.printf("[SIGNALK] WebSocket DISCONNECTED event! uptime=%lums, last_data=%lums ago\n",
+                          millis(), millis() - _last_data_received);
             _setState(SK_RECONNECTING, "Connection lost");
             _invalidateAllData();
             break;
@@ -321,6 +322,17 @@ void SignalKClient::_handleWebSocketEvent(int32_t event_id, void* event_data) {
             if (event_data != nullptr) {
                 esp_websocket_event_data_t* data = (esp_websocket_event_data_t*)event_data;
                 if (data->data_ptr != nullptr && data->data_len > 0) {
+                    // Track fragmentation for diagnostics
+                    static unsigned long last_frag_log = 0;
+                    if (data->payload_offset > 0 || data->payload_len != data->data_len) {
+                        unsigned long now = millis();
+                        if (now - last_frag_log > 10000) {  // Log at most every 10s
+                            Serial.printf("[SIGNALK] Fragmented msg: offset=%d, data_len=%d, payload_len=%d\n",
+                                          data->payload_offset, data->data_len, data->payload_len);
+                            last_frag_log = now;
+                        }
+                    }
+                    
                     String message((char*)data->data_ptr, data->data_len);
                     _handleMessage(message);
                 }
@@ -328,11 +340,13 @@ void SignalKClient::_handleWebSocketEvent(int32_t event_id, void* event_data) {
             break;
             
         case WEBSOCKET_EVENT_ERROR:
-            Serial.println("[SIGNALK] WebSocket error");
+            Serial.printf("[SIGNALK] WebSocket ERROR event! uptime=%lums, heap=%lu\n",
+                          millis(), ESP.getFreeHeap());
             _setState(SK_RECONNECTING, "WebSocket error");
             break;
             
         default:
+            Serial.printf("[SIGNALK] Unknown WebSocket event: %d\n", event_id);
             break;
     }
 }
@@ -342,13 +356,26 @@ void SignalKClient::_handleWebSocketEvent(int32_t event_id, void* event_data) {
 // ============================================================================
 
 void SignalKClient::_handleMessage(const String& message) {
+    // Track message statistics for diagnostics
+    static unsigned long msg_count = 0;
+    static unsigned long parse_errors = 0;
+    static unsigned long last_stats_log = 0;
+    
+    msg_count++;
+    
     JsonDocument doc;
     DeserializationError error = deserializeJson(doc, message);
     
     if (error) {
-        // Only log parse errors for non-trivial messages
-        if (message.length() > 10) {
-            Serial.printf("[SIGNALK] JSON parse error: %s\n", error.c_str());
+        parse_errors++;
+        // Log detailed error info periodically (not every message)
+        unsigned long now = millis();
+        if (now - last_stats_log > 30000) {  // Every 30 seconds
+            Serial.printf("[SIGNALK] Stats: msgs=%lu, errors=%lu (%.1f%%), last_err=%s, msg_len=%d\n",
+                          msg_count, parse_errors, 
+                          (parse_errors * 100.0f / msg_count),
+                          error.c_str(), message.length());
+            last_stats_log = now;
         }
         return;
     }
@@ -628,11 +655,24 @@ void SignalKClient::_checkConnectionHealth() {
     if (_state != SK_CONNECTED) return;
     
     unsigned long now = millis();
+    unsigned long data_age = now - _last_data_received;
+    
+    // Periodic status every 60 seconds when connected
+    static unsigned long last_health_log = 0;
+    if (now - last_health_log > 60000) {
+        Serial.printf("[SIGNALK] Health: connected, last_data=%lums ago, heap=%lu\n", 
+                      data_age, ESP.getFreeHeap());
+        last_health_log = now;
+    }
     
     // If no data received for SIGNALK_CONNECTION_TIMEOUT_MS, connection is dead
-    if (_last_data_received > 0 && (now - _last_data_received) > SIGNALK_CONNECTION_TIMEOUT_MS) {
-        Serial.printf("[SIGNALK] Connection health check FAILED: no data for %lu ms\n", 
-                      now - _last_data_received);
+    if (_last_data_received > 0 && data_age > SIGNALK_CONNECTION_TIMEOUT_MS) {
+        Serial.printf("[SIGNALK] Connection health check FAILED: no data for %lu ms\n", data_age);
+        Serial.printf("[SIGNALK] WebSocket client ptr: %p\n", _ws_client);
+        if (_ws_client != nullptr) {
+            Serial.printf("[SIGNALK] WebSocket is_connected: %d\n", 
+                          esp_websocket_client_is_connected(_ws_client));
+        }
         Serial.println("[SIGNALK] Forcing reconnection...");
         
         // Force disconnect and trigger reconnection
