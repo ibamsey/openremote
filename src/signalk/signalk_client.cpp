@@ -191,10 +191,12 @@ bool SignalKClient::connect() {
     String url = "ws://" + String(SIGNALK_HOST) + ":" + String(SIGNALK_PORT) + String(SIGNALK_PATH);
     Serial.printf("[SIGNALK] Connecting to: %s\n", url.c_str());
     
-    // Configure WebSocket client
+    // Configure WebSocket client with keepalive to detect silent connection failures
+    // ROOT CAUSE FIX: Without ping/pong, TCP connections can silently die and ESP32 never knows
     esp_websocket_client_config_t config = {};
     config.uri = url.c_str();
     config.disable_auto_reconnect = true; // We handle reconnection ourselves
+    config.pingpong_timeout_sec = 10;     // WebSocket ping/pong heartbeat every 10s - CRITICAL!
     
     // Create client
     _ws_client = esp_websocket_client_init(&config);
