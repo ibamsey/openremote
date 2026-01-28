@@ -12,6 +12,13 @@
 SignalKClient signalkClient;
 SignalKClient* SignalKClient::_instance = nullptr;
 
+// Persistent failure tracking (survives reconnections, reset only on reboot)
+static unsigned long _total_health_failures = 0;
+static unsigned long _total_disconnect_events = 0;
+static unsigned long _total_error_events = 0;
+static unsigned long _total_reconnections = 0;
+static unsigned long _last_failure_uptime = 0;
+
 // ============================================================================
 // InstrumentData
 // ============================================================================
@@ -312,10 +319,14 @@ void SignalKClient::_handleWebSocketEvent(int32_t event_id, void* event_data) {
             break;
             
         case WEBSOCKET_EVENT_DISCONNECTED:
-            Serial.printf("[SIGNALK] WebSocket DISCONNECTED event! uptime=%lums, last_data=%lums ago\n",
-                          millis(), millis() - _last_data_received);
+            _total_disconnect_events++;
+            Serial.printf("[SIGNALK] !!! DISCONNECT EVENT #%lu at uptime %lus !!!\n",
+                          _total_disconnect_events, millis() / 1000);
+            Serial.printf("[SIGNALK] last_data=%lums ago, heap=%lu\n",
+                          millis() - _last_data_received, ESP.getFreeHeap());
             _setState(SK_RECONNECTING, "Connection lost");
             _invalidateAllData();
+            _total_reconnections++;
             break;
             
         case WEBSOCKET_EVENT_DATA:
@@ -340,9 +351,12 @@ void SignalKClient::_handleWebSocketEvent(int32_t event_id, void* event_data) {
             break;
             
         case WEBSOCKET_EVENT_ERROR:
-            Serial.printf("[SIGNALK] WebSocket ERROR event! uptime=%lums, heap=%lu\n",
-                          millis(), ESP.getFreeHeap());
+            _total_error_events++;
+            Serial.printf("[SIGNALK] !!! ERROR EVENT #%lu at uptime %lus !!!\n",
+                          _total_error_events, millis() / 1000);
+            Serial.printf("[SIGNALK] heap=%lu\n", ESP.getFreeHeap());
             _setState(SK_RECONNECTING, "WebSocket error");
+            _total_reconnections++;
             break;
             
         default:
@@ -660,14 +674,20 @@ void SignalKClient::_checkConnectionHealth() {
     // Periodic status every 60 seconds when connected
     static unsigned long last_health_log = 0;
     if (now - last_health_log > 60000) {
-        Serial.printf("[SIGNALK] Health: connected, last_data=%lums ago, heap=%lu\n", 
-                      data_age, ESP.getFreeHeap());
+        Serial.printf("[SIGNALK] Health: connected, last_data=%lums ago, heap=%lu, fails=%lu/%lu/%lu\n", 
+                      data_age, ESP.getFreeHeap(),
+                      _total_health_failures, _total_disconnect_events, _total_error_events);
         last_health_log = now;
     }
     
     // If no data received for SIGNALK_CONNECTION_TIMEOUT_MS, connection is dead
     if (_last_data_received > 0 && data_age > SIGNALK_CONNECTION_TIMEOUT_MS) {
-        Serial.printf("[SIGNALK] Connection health check FAILED: no data for %lu ms\n", data_age);
+        _total_health_failures++;
+        _last_failure_uptime = now / 1000;
+        
+        Serial.printf("[SIGNALK] !!! HEALTH CHECK FAILED #%lu at uptime %lus !!!\n", 
+                      _total_health_failures, _last_failure_uptime);
+        Serial.printf("[SIGNALK] No data for %lu ms, heap=%lu\n", data_age, ESP.getFreeHeap());
         Serial.printf("[SIGNALK] WebSocket client ptr: %p\n", _ws_client);
         if (_ws_client != nullptr) {
             Serial.printf("[SIGNALK] WebSocket is_connected: %d\n", 
@@ -685,5 +705,6 @@ void SignalKClient::_checkConnectionHealth() {
         _setState(SK_RECONNECTING, "Connection timeout - no data received");
         _invalidateAllData();
         _last_data_received = 0;  // Reset to avoid repeated triggers
+        _total_reconnections++;
     }
 }
