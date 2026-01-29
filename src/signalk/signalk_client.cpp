@@ -260,6 +260,7 @@ const char* SignalKClient::getStateString() const {
 // ============================================================================
 
 void SignalKClient::loop() {
+    updateUIOverlay();  // Process deferred UI updates (LVGL thread-safe)
     _handleReconnection();
     _checkDataStaleness();
     _checkConnectionHealth();
@@ -328,9 +329,13 @@ void SignalKClient::_handleWebSocketEvent(int32_t event_id, void* event_data) {
                           _total_disconnect_events, millis() / 1000);
             Serial.printf("[SIGNALK] last_data=%lums ago, heap=%lu\n",
                           millis() - _last_data_received, ESP.getFreeHeap());
+            // Update timestamp to prevent immediate reconnect - give WS lib time to cleanup
+            _last_connection_attempt = millis();
+            // Note: Don't destroy client in callback - let reconnection handler do it
             _setState(SK_RECONNECTING, "Connection lost");
             _invalidateAllData();
             _total_reconnections++;
+            Serial.println("[SIGNALK] Disconnect handler complete");
             break;
             
         case WEBSOCKET_EVENT_DATA:
@@ -359,8 +364,29 @@ void SignalKClient::_handleWebSocketEvent(int32_t event_id, void* event_data) {
             Serial.printf("[SIGNALK] !!! ERROR EVENT #%lu at uptime %lus !!!\n",
                           _total_error_events, millis() / 1000);
             Serial.printf("[SIGNALK] heap=%lu\n", ESP.getFreeHeap());
+            // Update timestamp to prevent immediate reconnect
+            _last_connection_attempt = millis();
+            // Note: Don't destroy client in callback - let reconnection handler do it
             _setState(SK_RECONNECTING, "WebSocket error");
+            _invalidateAllData();
             _total_reconnections++;
+            Serial.println("[SIGNALK] Error handler complete");
+            break;
+        
+        case WEBSOCKET_EVENT_CLOSED:
+            // Event 4: Connection closed cleanly by server or network
+            _total_disconnect_events++;
+            Serial.printf("[SIGNALK] !!! CLOSED EVENT #%lu at uptime %lus !!!\n",
+                          _total_disconnect_events, millis() / 1000);
+            Serial.printf("[SIGNALK] last_data=%lums ago, heap=%lu\n",
+                          millis() - _last_data_received, ESP.getFreeHeap());
+            // Update timestamp to prevent immediate reconnect
+            _last_connection_attempt = millis();
+            // Note: Don't destroy client in callback - let reconnection handler do it
+            _setState(SK_RECONNECTING, "Connection closed");
+            _invalidateAllData();
+            _total_reconnections++;
+            Serial.println("[SIGNALK] Closed handler complete");
             break;
             
         default:
@@ -575,7 +601,12 @@ void SignalKClient::_handleReconnection() {
     
     unsigned long now = millis();
     
-    if (now - _last_connection_attempt >= _reconnect_delay) {
+    // Ensure minimum delay after disconnect before first reconnection attempt
+    // This gives the WebSocket library time to clean up internally
+    static const unsigned long MIN_RECONNECT_DELAY = 2000;  // 2 seconds minimum
+    unsigned long actual_delay = max(_reconnect_delay, MIN_RECONNECT_DELAY);
+    
+    if (now - _last_connection_attempt >= actual_delay) {
         if (_connection_attempts < SIGNALK_MAX_RECONNECT_ATTEMPTS) {
             // Check WiFi first
             if (WiFi.status() != WL_CONNECTED) {
@@ -597,23 +628,31 @@ void SignalKClient::_handleReconnection() {
                 Serial.println("[SIGNALK] Gateway reachable - SignalK server may be down");
             }
             
-            Serial.printf("[SIGNALK] Reconnection attempt %d/%d\n", 
-                         _connection_attempts + 1, SIGNALK_MAX_RECONNECT_ATTEMPTS);
+            Serial.printf("[SIGNALK] Reconnection attempt %d/%d (heap=%lu)\n", 
+                         _connection_attempts + 1, SIGNALK_MAX_RECONNECT_ATTEMPTS,
+                         ESP.getFreeHeap());
             
-            // Clean up old connection
+            // Update timestamp BEFORE cleanup to prevent tight loop on failure
+            _last_connection_attempt = now;
+            
+            // Clean up old connection if not already done
+            // NOTE: Both stop() and destroy() can block indefinitely and trigger
+            // watchdog timeout when server is unreachable. We just abandon the old
+            // client pointer - this leaks memory but prevents crash. Memory leak
+            // is acceptable for occasional reconnections.
             if (_ws_client != nullptr) {
-                esp_websocket_client_stop(_ws_client);
-                esp_websocket_client_destroy(_ws_client);
-                _ws_client = nullptr;
+                Serial.println("[SIGNALK] Abandoning stale client (avoiding blocking cleanup)");
+                Serial.printf("[SIGNALK] Pre-abandon heap=%lu\n", ESP.getFreeHeap());
+                _ws_client = nullptr;  // Abandon without destroy - prevents watchdog
             }
-            delay(200);
             
             // Attempt reconnection
-            connect();
+            if (!connect()) {
+                Serial.println("[SIGNALK] Connect attempt failed immediately");
+            }
             
             // Exponential backoff
             _reconnect_delay = min(_reconnect_delay * 2, (unsigned long)SIGNALK_RECONNECT_MAX_DELAY_MS);
-            _last_connection_attempt = now;
             
         } else {
             Serial.println("[SIGNALK] Max reconnection attempts reached");
@@ -667,13 +706,30 @@ void SignalKClient::_invalidateAllData() {
 // State Management
 // ============================================================================
 
+// Flag for deferred UI update (LVGL not thread-safe, can't update from WS callback)
+static volatile bool _ui_update_pending = false;
+static volatile SignalKState _ui_pending_state = SK_DISCONNECTED;
+
 void SignalKClient::_setState(SignalKState new_state, const String& message) {
     if (_state != new_state) {
         _state = new_state;
         Serial.printf("[SIGNALK] State: %s - %s\n", getStateString(), message.c_str());
         
-        // Update UI connection status overlay
-        switch (new_state) {
+        // Defer UI update - LVGL is not thread-safe and we may be in WS callback context
+        _ui_pending_state = new_state;
+        _ui_update_pending = true;
+        
+        if (_state_callback) {
+            _state_callback(_state, message);
+        }
+    }
+}
+
+void SignalKClient::updateUIOverlay() {
+    // Called from main loop to safely update LVGL UI
+    if (_ui_update_pending) {
+        _ui_update_pending = false;
+        switch (_ui_pending_state) {
             case SK_CONNECTED:
                 hide_connection_lost_overlay();
                 break;
@@ -688,10 +744,6 @@ void SignalKClient::_setState(SignalKState new_state, const String& message) {
                 break;
             default:
                 break;
-        }
-        
-        if (_state_callback) {
-            _state_callback(_state, message);
         }
     }
 }

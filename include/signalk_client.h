@@ -163,6 +163,7 @@ public:
     // Initialization
     bool begin();
     void loop();
+    void updateUIOverlay();  // Process deferred UI updates (call from main loop)
     
     // Connection management
     bool connect();
