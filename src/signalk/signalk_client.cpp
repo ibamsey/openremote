@@ -7,6 +7,8 @@
 #include "signalk_client.h"
 #include "signalk_binding.h"
 #include "signalk_binding_macros.h"
+#include "wifi_manager.h"
+#include "user/screen_extensions.h"
 
 // Global instance
 SignalKClient signalkClient;
@@ -581,6 +583,20 @@ void SignalKClient::_handleReconnection() {
                 return;
             }
             
+            // After 3 failed attempts, check for zombie WiFi (connected but unreachable)
+            if (_connection_attempts >= 3) {
+                Serial.println("[SIGNALK] Multiple failures - checking gateway reachability...");
+                if (!wifiManager.checkGatewayReachable()) {
+                    Serial.println("[SIGNALK] !!! ZOMBIE WIFI DETECTED - gateway unreachable !!!");
+                    Serial.println("[SIGNALK] Forcing WiFi reconnection...");
+                    wifiManager.forceReconnect();
+                    _connection_attempts = 0;  // Reset for fresh start after WiFi reconnects
+                    _reconnect_delay = SIGNALK_RECONNECT_DELAY_MS;
+                    return;
+                }
+                Serial.println("[SIGNALK] Gateway reachable - SignalK server may be down");
+            }
+            
             Serial.printf("[SIGNALK] Reconnection attempt %d/%d\n", 
                          _connection_attempts + 1, SIGNALK_MAX_RECONNECT_ATTEMPTS);
             
@@ -655,6 +671,24 @@ void SignalKClient::_setState(SignalKState new_state, const String& message) {
     if (_state != new_state) {
         _state = new_state;
         Serial.printf("[SIGNALK] State: %s - %s\n", getStateString(), message.c_str());
+        
+        // Update UI connection status overlay
+        switch (new_state) {
+            case SK_CONNECTED:
+                hide_connection_lost_overlay();
+                break;
+            case SK_RECONNECTING:
+                show_connection_lost_overlay("RECONNECTING...");
+                break;
+            case SK_ERROR:
+                show_connection_lost_overlay("CONNECTION ERROR");
+                break;
+            case SK_DISCONNECTED:
+                show_connection_lost_overlay("DISCONNECTED");
+                break;
+            default:
+                break;
+        }
         
         if (_state_callback) {
             _state_callback(_state, message);

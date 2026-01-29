@@ -93,6 +93,10 @@ public:
     uint8_t getChannel();
     String getMacAddress();
     
+    // Connection health
+    bool checkGatewayReachable();  // Test if gateway is actually reachable
+    void forceReconnect();         // Force WiFi reconnect (for zombie state recovery)
+    
     // Metrics
     WiFiMetrics& getMetrics();
     void printMetrics();

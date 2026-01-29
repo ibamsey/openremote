@@ -1,6 +1,7 @@
 #include "screen_extensions.h"
 #include "../ui/screens.h"
 #include "../ui/fonts.h"
+#include <stdbool.h>
 
 // Custom UI objects (preserved across EEZ regenerations)
 custom_objects_t custom_objects;
@@ -8,6 +9,7 @@ custom_objects_t custom_objects;
 // Dynamic storage for wind dial pointers (scale sections)
 static lv_scale_section_t *extension_awd_pointer = NULL;
 static lv_scale_section_t *extension_twd_pointer = NULL;
+static lv_obj_t *connection_status_overlay = NULL;
 static bool extensions_initialized = false;
 
 /**
@@ -56,6 +58,19 @@ void custom_screen_main_extensions(lv_obj_t *main_screen_obj) {
         lv_scale_section_set_range(extension_twd_pointer, 0, 5);  // Initial position
     }
     
+    // Create connection status overlay (initially hidden)
+    connection_status_overlay = lv_label_create(main_screen_obj);
+    if (connection_status_overlay != NULL) {
+        lv_label_set_text(connection_status_overlay, "CONNECTION LOST");
+        lv_obj_set_style_text_color(connection_status_overlay, lv_color_white(), 0);
+        lv_obj_set_style_bg_color(connection_status_overlay, lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(connection_status_overlay, LV_OPA_80, 0);
+        lv_obj_set_style_pad_all(connection_status_overlay, 8, 0);
+        lv_obj_set_style_radius(connection_status_overlay, 4, 0);
+        lv_obj_center(connection_status_overlay);
+        lv_obj_add_flag(connection_status_overlay, LV_OBJ_FLAG_HIDDEN);  // Start hidden
+    }
+    
     extensions_initialized = true;
 }
 
@@ -96,4 +111,33 @@ lv_scale_section_t* get_extension_awd_pointer(void) {
  */
 lv_scale_section_t* get_extension_twd_pointer(void) {
     return extension_twd_pointer;
+}
+
+/**
+ * @brief Show the connection lost overlay
+ */
+void show_connection_lost_overlay(const char* message) {
+    if (connection_status_overlay != NULL) {
+        if (message != NULL) {
+            lv_label_set_text(connection_status_overlay, message);
+        }
+        lv_obj_clear_flag(connection_status_overlay, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+/**
+ * @brief Hide the connection lost overlay
+ */
+void hide_connection_lost_overlay(void) {
+    if (connection_status_overlay != NULL) {
+        lv_obj_add_flag(connection_status_overlay, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+/**
+ * @brief Check if connection overlay is currently visible
+ */
+bool is_connection_overlay_visible(void) {
+    if (connection_status_overlay == NULL) return false;
+    return !lv_obj_has_flag(connection_status_overlay, LV_OBJ_FLAG_HIDDEN);
 }

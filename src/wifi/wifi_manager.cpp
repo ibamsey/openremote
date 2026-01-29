@@ -523,6 +523,47 @@ bool WiFiManager::isConnected() {
     return _state == WIFI_STATE_CONNECTED && WiFi.status() == WL_CONNECTED;
 }
 
+bool WiFiManager::checkGatewayReachable() {
+    if (!isConnected()) return false;
+    
+    IPAddress gateway = WiFi.gatewayIP();
+    if (gateway == IPAddress(0, 0, 0, 0)) return false;
+    
+    // Try to create a TCP connection to gateway on a common port (80)
+    // This is faster and more reliable than ICMP ping on ESP32
+    WiFiClient testClient;
+    testClient.setTimeout(2000);  // 2 second timeout
+    
+    bool reachable = testClient.connect(gateway, 80);
+    testClient.stop();
+    
+    if (!reachable) {
+        // Try port 3000 (SignalK)
+        reachable = testClient.connect(gateway, 3000);
+        testClient.stop();
+    }
+    
+    if (!reachable) {
+        logEvent("GATEWAY_UNREACHABLE", gateway.toString().c_str());
+    }
+    
+    return reachable;
+}
+
+void WiFiManager::forceReconnect() {
+    logEvent("FORCE_RECONNECT", "Zombie WiFi detected - forcing reconnection");
+    
+    // Force disconnect even if WiFi.status() shows connected
+    WiFi.disconnect(true);
+    delay(500);
+    
+    _state = WIFI_STATE_DISCONNECTED;
+    _reconnect_state = RECONNECT_IDLE;
+    _metrics.recordDisconnect();
+    
+    // Trigger reconnection on next loop()
+}
+
 WiFiConnectionState WiFiManager::getState() {
     return _state;
 }

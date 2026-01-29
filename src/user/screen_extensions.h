@@ -68,6 +68,25 @@ lv_scale_section_t* get_extension_twd_pointer(void);
  */
 void get_object_dimensions(lv_obj_t* obj, lv_coord_t* x, lv_coord_t* y, lv_coord_t* width, lv_coord_t* height);
 
+/**
+ * @brief Show the connection lost overlay with optional custom message
+ * 
+ * @param message Custom message to display, or NULL for default "CONNECTION LOST"
+ */
+void show_connection_lost_overlay(const char* message);
+
+/**
+ * @brief Hide the connection lost overlay
+ */
+void hide_connection_lost_overlay(void);
+
+/**
+ * @brief Check if the connection overlay is currently visible
+ * 
+ * @return true if overlay is visible, false otherwise
+ */
+bool is_connection_overlay_visible(void);
+
 
 #ifdef __cplusplus
 }
