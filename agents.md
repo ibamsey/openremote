@@ -31,7 +31,7 @@ src/ui/
 
 ```
 src/user/              ← Custom code lives here
-  ├── screen_extensions.c/h   ← Custom UI elements (wind dial pointers)
+  ├── screen_extensions.c/h   ← Custom UI elements (wind dial pointers, connection overlay)
   ├── widget_getters.cpp      ← Widget pointer getters for metadata binding
   ├── signalk_bindings.cpp    ← Metadata binding table
   └── signalk_conversions.cpp ← Unit conversion functions
@@ -117,6 +117,7 @@ The ESP32 WiFi stack runs in a separate FreeRTOS task. Heavy operations in `loop
 | Multiple `strcmp_P()` calls per frame | Cumulative overhead |
 | Updating UI when no data received | Unnecessary work |
 | Long operations without `yield()` | Starves WiFi task |
+| LVGL calls from WebSocket callbacks | Crashes (LVGL not thread-safe) |
 
 ### What Works
 

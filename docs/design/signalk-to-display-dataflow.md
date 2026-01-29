@@ -432,3 +432,29 @@ void DisplayManager::_lvglFlushCallback(lv_display_t* disp,
 | `navigation.courseOverGroundTrue` | `cog_degrees` | rad→deg | `objects.ui_cog` |
 | `navigation.headingTrue` | `heading_degrees` | rad→deg | `objects.ui_heading` |
 | `environment.depth.belowTransducer` | `depth_meters` | (none) | `objects.ui_depth` |
+
+---
+
+## Connection Status Overlay
+
+When the SignalK WebSocket connection is lost, a status overlay is displayed.
+
+**File:** `src/user/screen_extensions.c`
+
+The overlay shows different messages based on connection state:
+
+| State | Overlay Message |
+|-------|-----------------|
+| SK_RECONNECTING | RECONNECTING... |
+| SK_ERROR | CONNECTION ERROR |
+| SK_DISCONNECTED | DISCONNECTED |
+| SK_CONNECTED | (hidden) |
+
+**Update Flow (Thread-Safe):**
+
+1. WebSocket callback detects disconnect -> sets `_ui_update_pending = true`
+2. Main loop calls `signalkClient.loop()` -> `updateUIOverlay()`
+3. `updateUIOverlay()` calls `show_connection_lost_overlay()`
+4. When connection restored -> `hide_connection_lost_overlay()`
+
+**Why deferred updates?** LVGL is not thread-safe. WebSocket callbacks run in a different FreeRTOS task.

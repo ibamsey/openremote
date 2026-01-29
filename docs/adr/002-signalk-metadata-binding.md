@@ -218,6 +218,28 @@ std::function<void(float)> handler = [](float v) { ... };
 
 See `docs/wifi_client_guide.md` for complete WiFi timing guidelines.
 
+### Additional Threading Discovery (2026-01-29)
+
+**LVGL is not thread-safe.** Calling LVGL functions (e.g., `show_connection_lost_overlay()`) from WebSocket event callbacks causes crashes or hangs because the callback runs in a different FreeRTOS task.
+
+**Solution:** Defer UI updates to the main loop:
+
+```cpp
+// WebSocket callback - just set flag
+static volatile bool _ui_update_pending = true;
+static volatile SignalKState _ui_pending_state = new_state;
+
+// Main loop - safe to call LVGL
+void SignalKClient::updateUIOverlay() {
+    if (_ui_update_pending) {
+        _ui_update_pending = false;
+        show_connection_lost_overlay(...);  // LVGL call
+    }
+}
+```
+
+This pattern should be used for **any** UI updates triggered by callbacks running outside the main task.
+
 ## Implementation Plan
 
 ### Phase 1: Infrastructure

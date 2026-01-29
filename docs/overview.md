@@ -105,6 +105,8 @@ Handles all WiFi connectivity:
 - Automatic reconnection state machine
 - Metrics tracking and stress testing
 - Event-driven status callbacks
+- **Zombie WiFi detection** (`checkGatewayReachable()`)
+- **Force reconnect** for stuck connections (`forceReconnect()`)
 
 **Header:** `include/wifi_manager.h`
 
@@ -127,7 +129,11 @@ WebSocket client for SignalK server:
 - JSON delta message parsing
 - Path subscription management
 - Thread-safe data caching
-- Automatic reconnection
+- **WebSocket ping/pong keepalive** (10 second heartbeat)
+- **Connection health monitoring** (30 second data timeout)
+- **Automatic reconnection** with exponential backoff
+- **Zombie WiFi detection** (gateway reachability check after failures)
+- **UI connection status overlay** (deferred updates for LVGL thread safety)
 
 **Header:** `include/signalk_client.h`
 
@@ -154,8 +160,13 @@ EEZ Studio-generated LVGL screens:
 
 Custom UI modifications:
 
-- `screen_extensions.c` - Wind angle pointers
+- `screen_extensions.c` - Wind angle pointers, connection status overlay
 - `screen_extensions.h` - Extension API
+
+**Connection Status Overlay Functions:**
+- `show_connection_lost_overlay(message)` - Display overlay with custom message
+- `hide_connection_lost_overlay()` - Hide overlay when connected
+- `is_connection_overlay_visible()` - Check overlay state
 
 ---
 

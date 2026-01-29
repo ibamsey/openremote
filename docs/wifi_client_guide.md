@@ -1,7 +1,7 @@
 # WiFi Client Configuration Guide
 
-**Version:** 1.0  
-**Date:** 2026-01-23  
+**Version:** 1.1  
+**Date:** 2026-01-29  
 **Status:** Active
 
 ## Overview
@@ -207,6 +207,73 @@ On disconnect, the WiFiManager implements exponential backoff:
 | 5 | 10125ms |
 | After 5 | Rescan networks |
 
+### Phase 4: Zombie WiFi Detection
+
+A "zombie WiFi" state occurs when `WiFi.status()` reports `WL_CONNECTED` but the connection is actually dead (can't reach gateway). This can happen when:
+
+- The AP drops the client but the ESP32 doesn't receive the disconnect event
+- Network routing issues prevent communication despite connection state
+
+**Detection:** After 3 failed SignalK reconnection attempts, the SignalK client calls `wifiManager.checkGatewayReachable()` which attempts TCP connections to the gateway on ports 80 and 3000.
+
+**Recovery:** If gateway is unreachable, `wifiManager.forceReconnect()` is called which:
+1. Forces `WiFi.disconnect(true)` even if status shows connected
+2. Resets WiFi state to DISCONNECTED
+3. Triggers normal reconnection sequence
+
+---
+
+## SignalK Connection Health
+
+The SignalK WebSocket client has multiple layers of health monitoring:
+
+### WebSocket Ping/Pong Keepalive
+
+**Configuration:** `config.pingpong_timeout_sec = 10` in `esp_websocket_client_config_t`
+
+The ESP32 WebSocket library sends PING frames every 10 seconds. If no PONG is received, the library fires a `WEBSOCKET_EVENT_DISCONNECTED` event. This detects silent connection failures where TCP appears connected but data isn't flowing.
+
+### Data Staleness Check
+
+If no SignalK data is received for 30 seconds (`SIGNALK_CONNECTION_TIMEOUT_MS`), the `_checkConnectionHealth()` function forces reconnection. This is a fallback for cases where ping/pong doesn't detect the failure.
+
+### Connection Status Events
+
+| Event | Description | Recovery |
+|-------|-------------|----------|
+| `WEBSOCKET_EVENT_DISCONNECTED` | Connection lost | Auto-reconnect with backoff |
+| `WEBSOCKET_EVENT_CLOSED` | Server closed connection cleanly | Auto-reconnect with backoff |
+| `WEBSOCKET_EVENT_ERROR` | WebSocket error | Auto-reconnect with backoff |
+| Health check timeout | No data for 30s | Force reconnect |
+
+### UI Connection Status Overlay
+
+When SignalK connection is lost, a centered overlay appears on the display:
+
+| State | Overlay Message |
+|-------|-----------------|
+| `SK_RECONNECTING` | "RECONNECTING..." |
+| `SK_ERROR` | "CONNECTION ERROR" |
+| `SK_DISCONNECTED` | "DISCONNECTED" |
+| `SK_CONNECTED` | (overlay hidden) |
+
+**Implementation:** The overlay is defined in `src/user/screen_extensions.c` and updated via `updateUIOverlay()` called from the main loop (LVGL is not thread-safe, so updates are deferred from WebSocket callbacks).
+
+### Critical: LVGL Thread Safety
+
+**LVGL operations must only be called from the main loop context.** The WebSocket event handler runs in a separate FreeRTOS task. Calling LVGL functions from the WebSocket callback causes crashes or hangs.
+
+**Pattern used:**
+```cpp
+// In WebSocket callback (signalk_client.cpp)
+_setState(SK_RECONNECTING, "Connection lost");  // Sets flag only
+
+// In main loop via loop() -> updateUIOverlay()
+if (_ui_update_pending) {
+    show_connection_lost_overlay("RECONNECTING...");  // Safe LVGL call
+}
+```
+
 ---
 
 ## Critical: Client-Side Timing Considerations
@@ -330,6 +397,24 @@ If any single operation exceeds ~10ms, WiFi events may be delayed and cause disc
 | 4 | `WL_CONNECT_FAILED` | Connection attempt failed |
 | 5 | `WL_CONNECTION_LOST` | Connection lost after being connected |
 | 6 | `WL_DISCONNECTED` | Disconnected |
+
+### SignalK Reconnection Behavior
+
+When SignalK WebSocket disconnects:
+
+1. **Event fires** - `WEBSOCKET_EVENT_DISCONNECTED` or `_CLOSED` detected
+2. **UI updated** - Overlay shows "RECONNECTING..." (deferred to main loop)
+3. **Minimum delay** - 2 second wait before first reconnect attempt
+4. **Client abandoned** - Old WebSocket client pointer abandoned (not destroyed - see note below)
+5. **Reconnect attempt** - New WebSocket client created and connected
+6. **Exponential backoff** - Delay doubles on each failure (max 60s)
+7. **Zombie check** - After 3 failures, gateway reachability checked
+
+**Important: WebSocket Client Cleanup**
+
+`esp_websocket_client_stop()` and `esp_websocket_client_destroy()` can block indefinitely when the server is unreachable, triggering the ESP32 task watchdog (5 second timeout).
+
+**Solution:** The old client pointer is abandoned without calling destroy(). This causes a small memory leak (~1-2KB per reconnection) but prevents crashes. For typical use (occasional reconnections), this is acceptable.
 
 ---
 
