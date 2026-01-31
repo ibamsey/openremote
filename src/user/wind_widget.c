@@ -178,10 +178,11 @@ lv_obj_t* wind_widget_create(lv_obj_t *parent) {
     if (data->mode_label != NULL) {
         lv_obj_set_size(data->mode_label, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         lv_obj_set_style_text_align(data->mode_label, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(data->mode_label, &ui_font_oswald_semi_bold14, 0);
+        lv_obj_set_style_text_font(data->mode_label, &ui_font_oswald_semi_bold36, 0);
         lv_label_set_text(data->mode_label, "AWS");
         // Position to the right of rotated speed label (which reads vertically)
-        lv_obj_align(data->mode_label, LV_ALIGN_CENTER, 50, 0);
+        // Increased offset for larger font
+        lv_obj_align(data->mode_label, LV_ALIGN_CENTER, 65, 0);
         // Rotate to match speed label
         lv_obj_set_style_transform_pivot_x(data->mode_label, LV_PCT(50), 0);
         lv_obj_set_style_transform_pivot_y(data->mode_label, LV_PCT(50), 0);

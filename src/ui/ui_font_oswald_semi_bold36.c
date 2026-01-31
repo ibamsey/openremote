@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 36 px
  * Bpp: 4
- * Opts: --bpp 4 --size 36 --no-compress --font ..\..\TikiRemote\src\user\Oswald-SemiBold.ttf --symbols 0123456789. --range 32-127 --format lvgl
+ * Opts: --bpp 4 --size 36 --no-compress --font ..\..\TikiRemote\src\user\Oswald-SemiBold.ttf --symbols 0123456789.AWST --range 32-127 --format lvgl
  ******************************************************************************/
 
 #ifdef __has_include

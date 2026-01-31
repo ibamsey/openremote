@@ -172,7 +172,9 @@ void SignalKClient::subscribeToDepthData() {
 }
 
 void SignalKClient::subscribeToElectricalData() {
-    addSubscription("electrical.batteries.house.voltage");
+    // Subscribe to wildcard - SignalK servers use different battery IDs
+    // (could be "house", "0", "1", a UUID, etc.)
+    addSubscription("electrical.batteries.*.voltage");
 }
 
 // ============================================================================
@@ -454,6 +456,13 @@ void SignalKClient::_processDeltaMessage(JsonDocument& doc) {
                 _storeValue(path, float_val, source, timestamp);
                 _updateInstrumentData(path, float_val);
                 
+                // Debug: log electrical paths to help identify battery voltage paths
+                static unsigned long last_electrical_log = 0;
+                if (path.startsWith("electrical.") && millis() - last_electrical_log > 60000) {
+                    Serial.printf("[SIGNALK] Electrical path: %s = %.2f\n", path.c_str(), float_val);
+                    last_electrical_log = millis();
+                }
+                
             } else if (value.is<JsonObject>()) {
                 // Handle position objects
                 JsonObject obj = value.as<JsonObject>();
@@ -559,10 +568,19 @@ void SignalKClient::_updateInstrumentData(const String& path, float value) {
             _instrument_data.depth_meters = value;
             _instrument_data.depth_valid = true;
         }
-        // Electrical data
-        else if (path == "electrical.batteries.house.voltage") {
+        // Electrical data - handle any battery voltage path
+        // SignalK battery paths can be: electrical.batteries.house.voltage, 
+        // electrical.batteries.0.voltage, electrical.batteries.<uuid>.voltage, etc.
+        else if (path.startsWith("electrical.batteries.") && path.endsWith(".voltage")) {
             _instrument_data.battery_voltage = value;  // SignalK sends voltage in volts
             _instrument_data.electrical_valid = true;
+            
+            // Log first battery voltage path received (debug)
+            static bool logged_battery_path = false;
+            if (!logged_battery_path) {
+                Serial.printf("[SIGNALK] Battery voltage path: %s = %.2fV\n", path.c_str(), value);
+                logged_battery_path = true;
+            }
         }
         
         xSemaphoreGive(_data_mutex);

@@ -17,7 +17,10 @@
 #include "display_manager.h"
 #include "signalk_client.h"
 #include "instrument_data.h"
+#include "button_handler.h"
 #include "user/boot_console.h"
+#include "user/wind_widget.h"
+#include "user/screen_extensions.h"
 
 // ============================================================================
 // Global Instances
@@ -41,12 +44,48 @@ static bool post_wifi_init_pending = false;
 static unsigned long post_wifi_init_ready_at_ms = 0;
 static unsigned long last_boot_fail_render_ms = 0;
 static bool boot_console_display_ready = false;
+static bool buttons_initialized = false;
 
 // Forward declarations (used by WiFi-first deferred init helper)
 void onDisplayStateChange(DisplayState state);
 void onDisplayFlushComplete();
 void onSignalKData(const String& path, const SignalKValue& value);
 void onSignalKStateChange(SignalKState state, const String& message);
+void onButtonEvent(const ButtonEvent* event);
+
+// ============================================================================
+// Button Callback
+// ============================================================================
+
+void onButtonEvent(const ButtonEvent* event) {
+    // Only handle PRESSED events for now (immediate response)
+    if (event->event != BUTTON_EVENT_PRESSED) return;
+    
+    // Get the wind widget
+    lv_obj_t* wind_widget = get_wind_widget();
+    if (wind_widget == nullptr) {
+        Serial.println("[APP] Button pressed but wind widget not available");
+        return;
+    }
+    
+    switch (event->button) {
+        case BUTTON_UP:
+        case BUTTON_DOWN:
+            // Toggle wind speed display between AWS and TWS
+            wind_widget_toggle_mode(wind_widget);
+            Serial.printf("[APP] Wind speed mode: %s\n", 
+                wind_widget_get_mode(wind_widget) ? "TWS" : "AWS");
+            break;
+            
+        case BUTTON_ENTER:
+            // Reserved for future menu functionality
+            Serial.println("[APP] ENTER pressed (reserved for menu)");
+            break;
+            
+        default:
+            break;
+    }
+}
 
 // ============================================================================
 // WiFi Callbacks
@@ -182,6 +221,11 @@ static void initAfterWiFiUp() {
 
     // Initialize instrument data handler (needs LVGL/objects to exist for some extensions)
     instrumentDataInit();
+
+    // Initialize button handler (after display so UI can respond)
+    buttonHandlerInit();
+    buttonHandlerSetCallback(onButtonEvent);
+    buttons_initialized = true;
 
     Serial.printf("Free Heap after display: %d bytes\n\n", ESP.getFreeHeap());
 
@@ -322,6 +366,22 @@ void loop() {
     
     // Handle WiFi (reconnection, status checks, RSSI sampling)
     wifiManager.loop();
+    
+    // Handle button input (debouncing, event generation)
+    if (buttons_initialized) {
+        buttonHandlerLoop();
+        
+        // Debug: periodically show button states
+        static unsigned long last_btn_debug = 0;
+        if (now - last_btn_debug >= 5000) {
+            last_btn_debug = now;
+            Serial.printf("[BTN] States: UP=%d DOWN=%d ENTER=%d (raw: %d %d %d)\n",
+                buttonHandlerIsPressed(BUTTON_UP),
+                buttonHandlerIsPressed(BUTTON_DOWN),
+                buttonHandlerIsPressed(BUTTON_ENTER),
+                digitalRead(4), digitalRead(6), digitalRead(5));
+        }
+    }
 
     // Bring up a minimal boot console screen only if WiFi isn't up quickly.
     // This avoids any e-paper work during the critical initial WiFi handshake.

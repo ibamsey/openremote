@@ -154,7 +154,7 @@ void create_screen_main() {
                     // degrees
                     lv_obj_t *obj = lv_label_create(parent_obj);
                     objects.degrees = obj;
-                    lv_obj_set_pos(obj, -10, 25);
+                    lv_obj_set_pos(obj, -10, 17);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     lv_obj_set_style_text_color(obj, lv_color_hex(0xff000000), LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_text_font(obj, &ui_font_oswald85_semi_bold, LV_PART_MAIN | LV_STATE_DEFAULT);

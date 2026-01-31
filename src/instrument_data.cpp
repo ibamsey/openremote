@@ -94,6 +94,16 @@ void instrumentDataHandleSignalK(const String& path, const SignalKValue& value) 
             _instrument_data.nav_valid = true;
         }
         
+        // ====================================================================
+        // Electrical Data - Battery voltage
+        // Handle any battery voltage path (house, 0, 1, uuid, etc.)
+        // ====================================================================
+        else if (path.startsWith("electrical.batteries.") && path.endsWith(".voltage")) {
+            _instrument_data.battery_voltage = value.value;
+            _instrument_data.electrical_valid = true;
+            Serial.printf("[INSTRUMENTS] Battery: %.2fV (electrical_valid=true)\n", value.value);
+        }
+        
         xSemaphoreGive(_data_mutex);
     }
 }
@@ -162,6 +172,11 @@ void instrumentDataUpdateUI() {
     // Update voltage scale with battery voltage
     if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
         if (_instrument_data.electrical_valid) {
+            static unsigned long last_volts_log = 0;
+            if (millis() - last_volts_log > 5000) {
+                Serial.printf("[INSTRUMENTS] Updating volts scale: %.2fV\n", _instrument_data.battery_voltage);
+                last_volts_log = millis();
+            }
             update_volts_scale(_instrument_data.battery_voltage);
         }
         xSemaphoreGive(_data_mutex);

@@ -10,6 +10,7 @@
 #include "../ui/fonts.h"
 #include "wind_widget.h"
 #include <stdbool.h>
+#include <stdio.h>
 
 // Custom UI objects (preserved across EEZ regenerations)
 custom_objects_t custom_objects;
@@ -22,6 +23,9 @@ static lv_obj_t *connection_status_overlay = NULL;
 
 // Voltage scale needle line
 static lv_obj_t *volts_needle_line = NULL;
+
+// Voltage indicator marker (simple tick mark)
+static lv_obj_t *volts_marker = NULL;
 
 // Initialization guard
 static bool extensions_initialized = false;
@@ -50,21 +54,21 @@ void custom_screen_main_extensions(lv_obj_t *main_screen_obj) {
         }
     }
     
-    // Create voltage scale needle line
-    // The needle is a line object that lv_scale_set_line_needle_value() will position
-    if (objects.ui_volts != NULL) {
-        volts_needle_line = lv_line_create(objects.ui_volts);
-        if (volts_needle_line != NULL) {
-            // Style the needle - red line for visibility
-            lv_obj_set_style_line_width(volts_needle_line, 3, 0);
-            lv_obj_set_style_line_color(volts_needle_line, lv_color_hex(0xFF0000), 0);
-            lv_obj_set_style_line_rounded(volts_needle_line, true, 0);
-            
-            // Store in custom objects
-            custom_objects.volts_needle = volts_needle_line;
-            
-            // Initialize to middle of range (12V)
-            lv_scale_set_line_needle_value(objects.ui_volts, volts_needle_line, 20, 12);
+    // Create voltage indicator marker (small triangle/tick mark)
+    // The scale is at (754, 252), size 240x40, rotated 270 degrees
+    // After rotation: scale runs vertically, 10V at bottom, 14V at top
+    // Scale visual range: y from ~252 down to ~252-240 = ~12 (inverted due to rotation)
+    if (main_screen_obj != NULL) {
+        volts_marker = lv_obj_create(main_screen_obj);
+        if (volts_marker != NULL) {
+            // Small triangular marker pointing at the scale
+            lv_obj_set_size(volts_marker, 8, 12);
+            lv_obj_set_style_bg_color(volts_marker, lv_color_black(), 0);
+            lv_obj_set_style_bg_opa(volts_marker, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_width(volts_marker, 0, 0);
+            lv_obj_set_style_radius(volts_marker, 0, 0);
+            // Initial position - will be updated by update_volts_scale()
+            lv_obj_set_pos(volts_marker, 746, 200);
         }
     }
     
@@ -142,17 +146,27 @@ bool is_connection_overlay_visible(void) {
  * The scale range is 10-14V as configured in EEZ Studio.
  */
 void update_volts_scale(float voltage) {
-    if (volts_needle_line == NULL || objects.ui_volts == NULL) return;
+    // Update marker position based on voltage
+    // Scale is at (754, 252), size 240x40, rotated 270 degrees
+    // The scale runs vertically after rotation
+    // 10V at y=252, 14V at y=252-240=12 (scale extends upward)
+    // For each volt: 240/4 = 60 pixels
     
-    // Clamp voltage to scale range (10-14V)
-    if (voltage < 10.0f) voltage = 10.0f;
-    if (voltage > 14.0f) voltage = 14.0f;
-    
-    // Update needle position
-    // needle_length of 20 pixels works well for the scale size
-    // The value should be in the scale's range (10-14), converted to int32_t
-    // Since scale range is integers, we pass voltage directly rounded
-    lv_scale_set_line_needle_value(objects.ui_volts, volts_needle_line, 20, (int32_t)(voltage + 0.5f));
+    if (volts_marker != NULL) {
+        // Clamp voltage to scale range (10-14V)
+        float clamped = voltage;
+        if (clamped < 10.0f) clamped = 10.0f;
+        if (clamped > 14.0f) clamped = 14.0f;
+        
+        // Calculate Y position
+        // At 10V: y = 252 (bottom of scale area)
+        // At 14V: y = 252 - 240 = 12 (top of scale area)
+        // y = 252 - (voltage - 10) * 60
+        int y_pos = 252 - (int)((clamped - 10.0f) * 60.0f);
+        
+        // Position marker to the left of the scale (scale is at x=754)
+        lv_obj_set_pos(volts_marker, 744, y_pos - 6);  // -6 to center marker vertically
+    }
 }
 
 /**
