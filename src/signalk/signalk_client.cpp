@@ -559,6 +559,11 @@ void SignalKClient::_updateInstrumentData(const String& path, float value) {
             _instrument_data.depth_meters = value;
             _instrument_data.depth_valid = true;
         }
+        // Electrical data
+        else if (path == "electrical.batteries.house.voltage") {
+            _instrument_data.battery_voltage = value;  // SignalK sends voltage in volts
+            _instrument_data.electrical_valid = true;
+        }
         
         xSemaphoreGive(_data_mutex);
     }

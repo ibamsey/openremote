@@ -9,10 +9,6 @@ extern "C" {
 
 typedef struct _objects_t {
     lv_obj_t *main;
-    lv_obj_t *wind_display_container;
-    lv_obj_t *awd_indicator;
-    lv_obj_t *dial;
-    lv_obj_t *ui_aws;
     lv_obj_t *speed_panel;
     lv_obj_t *obj0;
     lv_obj_t *obj1;

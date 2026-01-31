@@ -22,89 +22,6 @@ void create_screen_main() {
     {
         lv_obj_t *parent_obj = obj;
         {
-            // wind_display_container
-            lv_obj_t *obj = lv_obj_create(parent_obj);
-            objects.wind_display_container = obj;
-            lv_obj_set_pos(obj, 0, 0);
-            lv_obj_set_size(obj, 272, 272);
-            lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_radius(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            {
-                lv_obj_t *parent_obj = obj;
-                {
-                    // awd_indicator
-                    lv_obj_t *obj = lv_scale_create(parent_obj);
-                    objects.awd_indicator = obj;
-                    lv_obj_set_pos(obj, 6, 3);
-                    lv_obj_set_size(obj, 260, 260);
-                    lv_scale_set_mode(obj, LV_SCALE_MODE_ROUND_INNER);
-                    lv_scale_set_range(obj, 0, 360);
-                    lv_scale_set_total_tick_count(obj, 13);
-                    lv_scale_set_major_tick_every(obj, 1);
-                    lv_scale_set_label_show(obj, false);
-                    lv_obj_set_style_align(obj, LV_ALIGN_OUT_TOP_LEFT, LV_PART_ITEMS | LV_STATE_DEFAULT);
-                    lv_obj_set_style_length(obj, 5, LV_PART_ITEMS | LV_STATE_DEFAULT);
-                    lv_obj_set_style_transform_rotation(obj, 900, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_transform_pivot_x(obj, 125, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_transform_pivot_y(obj, 125, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_length(obj, 10, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-                }
-                {
-                    // dial
-                    lv_obj_t *obj = lv_scale_create(parent_obj);
-                    objects.dial = obj;
-                    lv_obj_set_pos(obj, -2, 11);
-                    lv_obj_set_size(obj, 245, 245);
-                    lv_scale_set_mode(obj, LV_SCALE_MODE_ROUND_INNER);
-                    lv_scale_set_range(obj, 30, 330);
-                    lv_scale_set_total_tick_count(obj, 11);
-                    lv_scale_set_major_tick_every(obj, 1);
-                    lv_scale_set_label_show(obj, true);
-                    lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_ITEMS | LV_STATE_DEFAULT);
-                    lv_obj_set_style_length(obj, 5, LV_PART_ITEMS | LV_STATE_DEFAULT);
-                    lv_obj_set_style_transform_pivot_x(obj, 0, LV_PART_ITEMS | LV_STATE_DEFAULT);
-                    lv_obj_set_style_transform_rotation(obj, 900, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_transform_pivot_x(obj, 125, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_transform_pivot_y(obj, 125, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_length(obj, 10, LV_PART_INDICATOR | LV_STATE_DEFAULT);
-                }
-                {
-                    // ui_aws
-                    lv_obj_t *obj = lv_label_create(parent_obj);
-                    objects.ui_aws = obj;
-                    lv_obj_set_pos(obj, 31, 115);
-                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                    lv_obj_set_style_text_font(obj, &ui_font_oswald85_semi_bold, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_text_color(obj, lv_color_hex(0xff000000), LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_transform_rotation(obj, 2700, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_label_set_text(obj, "00.0");
-                }
-            }
-        }
-        {
-            lv_obj_t *obj = lv_label_create(parent_obj);
-            lv_obj_set_pos(obj, 57, 154);
-            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_obj_set_style_transform_rotation(obj, 2700, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &ui_font_oswald_semi_bold14, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text(obj, "AWS");
-        }
-        {
-            lv_obj_t *obj = lv_label_create(parent_obj);
-            lv_obj_set_pos(obj, 178, 142);
-            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_obj_set_style_transform_rotation(obj, 2700, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text(obj, "kts");
-        }
-        {
             // Speed Panel
             lv_obj_t *obj = lv_obj_create(parent_obj);
             objects.speed_panel = obj;
@@ -128,7 +45,7 @@ void create_screen_main() {
                 {
                     lv_obj_t *obj = lv_label_create(parent_obj);
                     objects.obj1 = obj;
-                    lv_obj_set_pos(obj, 52, 46);
+                    lv_obj_set_pos(obj, 49, 46);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     lv_obj_set_style_text_color(obj, lv_color_hex(0xffffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_text_font(obj, &ui_font_oswald_semi_bold14, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -184,7 +101,7 @@ void create_screen_main() {
                     // ui_sog_avg
                     lv_obj_t *obj = lv_label_create(parent_obj);
                     objects.ui_sog_avg = obj;
-                    lv_obj_set_pos(obj, 64, 50);
+                    lv_obj_set_pos(obj, 61, 50);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     lv_obj_set_style_text_font(obj, &ui_font_oswald_semi_bold36, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_text_color(obj, lv_color_hex(0xfffffefe), LV_PART_MAIN | LV_STATE_DEFAULT);

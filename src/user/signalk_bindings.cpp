@@ -18,7 +18,6 @@ extern float convert_kelvin_to_celsius(float x);
 
 // Forward declarations for widget getters
 // (Implemented in src/user/widget_getters.cpp)
-extern lv_obj_t* get_widget_ui_aws(void);
 extern lv_obj_t* get_widget_ui_sog(void);
 extern lv_obj_t* get_widget_ui_sog_avg(void);
 extern lv_obj_t* get_widget_ui_sog_max(void);
@@ -70,8 +69,8 @@ static const char PROGMEM unit_empty[] = "";
 // Metadata table
 // Note: Strings are in PROGMEM, but array is in RAM so we can initialize pointers
 static SignalKBinding bindings[] = {
-    // Wind Data
-    BINDING_ENTRY(wind_speed_apparent, ui_aws, convert_ms_to_knots, format_float1, unit_empty, false),
+    // Wind Data (displayed by custom wind widget, not metadata binding)
+    BINDING_ENTRY_WITH_GETTER(wind_speed_apparent, ui_aws, convert_ms_to_knots, format_float1, unit_empty, false, get_widget_null),
     BINDING_ENTRY_WITH_GETTER(wind_angle_apparent, ui_awa, convert_rad_to_deg, format_float0, unit_deg, true, get_widget_null),   // scale pointer
     BINDING_ENTRY_WITH_GETTER(wind_speed_true, ui_tws, convert_ms_to_knots, format_float1, unit_kts, false, get_widget_null),      // not displayed yet
     BINDING_ENTRY_WITH_GETTER(wind_direction_true, ui_twd, convert_rad_to_deg, format_float0, unit_deg, true, get_widget_null),    // scale pointer

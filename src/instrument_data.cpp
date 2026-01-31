@@ -8,6 +8,7 @@
 #include "instrument_data.h"
 #include "ui/screens.h"
 #include "user/screen_extensions.h"
+#include "user/wind_widget.h"
 #include "signalk_binding.h"
 #include "datetime_utils.h"
 #include <lvgl.h>
@@ -55,20 +56,9 @@ void instrumentDataHandleSignalK(const String& path, const SignalKValue& value) 
     if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
         _instrument_data.last_update = millis();
         
-        // Try metadata-driven binding first
-        const SignalKBinding* binding = signalkBindingGetByPath(path.c_str());
-        if (binding != nullptr) {
-            // Use metadata system
-            signalkBindingHandleData(path, value.value);
-            xSemaphoreGive(_data_mutex);
-            return;
-        }
-        
-        // Fallback to existing if/else for special cases (AWA/TWD scale pointers)
-        // and paths not yet in metadata table
-        
         // ====================================================================
-        // Wind Data - Special cases (scale pointers)
+        // Wind Data - Must update InstrumentData for wind widget pointer
+        // These are processed BEFORE metadata binding so the widget can access them
         // ====================================================================
         if (path == "environment.wind.angleApparent") {
             _instrument_data.awa_degrees = MarineUnits::normalizeAngle(
@@ -81,6 +71,15 @@ void instrumentDataHandleSignalK(const String& path, const SignalKValue& value) 
                 MarineUnits::radToDegrees(value.value)
             );
             _instrument_data.wind_valid = true;
+        }
+        
+        // Try metadata-driven binding for widget updates
+        const SignalKBinding* binding = signalkBindingGetByPath(path.c_str());
+        if (binding != nullptr) {
+            // Use metadata system
+            signalkBindingHandleData(path, value.value);
+            xSemaphoreGive(_data_mutex);
+            return;
         }
         
         // ====================================================================
@@ -160,39 +159,30 @@ void instrumentDataUpdateUI() {
         xSemaphoreGive(_data_mutex);
     }
     
-    // TODO: Update voltage gauge - need proper LVGL scale needle implementation
+    // Update voltage scale with battery voltage
+    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        if (_instrument_data.electrical_valid) {
+            update_volts_scale(_instrument_data.battery_voltage);
+        }
+        xSemaphoreGive(_data_mutex);
+    }
     
     if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
         const int16_t marker_size = 2;  // Width of wind direction marker on scale
         bool ui_changed = false;
         
         // ====================================================================
-        // Update Wind Display
+        // Update Wind Display (using new custom wind widget)
         // ====================================================================
         if (_instrument_data.wind_valid) {
-            // Apparent wind speed label (center of dial)
-            if (objects.ui_aws != nullptr) {
-                char aws_str[8];
-                snprintf(aws_str, sizeof(aws_str), "%5.1f", _instrument_data.aws_knots);
-                lv_label_set_text(objects.ui_aws, aws_str);
-                ui_changed = true;
-            }
+            lv_obj_t* wind_widget = get_wind_widget();
             
-            // Apparent wind angle pointer (on dial scale)
-            lv_scale_section_t* awd_ptr = get_extension_awd_pointer();
-            if (awd_ptr != nullptr && objects.dial != nullptr) {
-                int32_t awd_d = (int32_t)_instrument_data.awa_degrees;
-                lv_scale_section_set_range(awd_ptr, awd_d - marker_size, awd_d + marker_size);
-                lv_obj_invalidate(objects.dial);
-                ui_changed = true;
-            }
-            
-            // True wind direction pointer (on outer awd_indicator scale)
-            lv_scale_section_t* twd_ptr = get_extension_twd_pointer();
-            if (twd_ptr != nullptr && objects.awd_indicator != nullptr) {
-                int32_t twd_d = (int32_t)_instrument_data.twd_degrees;
-                lv_scale_section_set_range(twd_ptr, twd_d - marker_size, twd_d + marker_size);
-                lv_obj_invalidate(objects.awd_indicator);
+            if (wind_widget != nullptr) {
+                // Update wind widget with current data
+                wind_widget_set_awa(wind_widget, _instrument_data.awa_degrees);
+                wind_widget_set_twd(wind_widget, _instrument_data.twd_degrees);
+                wind_widget_set_aws(wind_widget, _instrument_data.aws_knots);
+                wind_widget_set_tws(wind_widget, _instrument_data.tws_knots);
                 ui_changed = true;
             }
         }

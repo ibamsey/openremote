@@ -1,61 +1,71 @@
+/*
+ * Screen Extensions Implementation
+ * 
+ * Custom UI elements that can't be created in EEZ Studio.
+ * These are preserved across EEZ regenerations.
+ */
+
 #include "screen_extensions.h"
 #include "../ui/screens.h"
 #include "../ui/fonts.h"
+#include "wind_widget.h"
 #include <stdbool.h>
 
 // Custom UI objects (preserved across EEZ regenerations)
 custom_objects_t custom_objects;
 
-// Dynamic storage for wind dial pointers (scale sections)
-static lv_scale_section_t *extension_awd_pointer = NULL;
-static lv_scale_section_t *extension_twd_pointer = NULL;
+// Custom wind widget (replaces old EEZ scale-based approach)
+static lv_obj_t *wind_widget = NULL;
+
+// Connection status overlay
 static lv_obj_t *connection_status_overlay = NULL;
+
+// Voltage scale needle line
+static lv_obj_t *volts_needle_line = NULL;
+
+// Initialization guard
 static bool extensions_initialized = false;
 
 /**
- * @brief Custom screen extension implementation for main screen
+ * @brief Initialize custom screen extensions for main screen
  * 
- * This function sets up programmatic UI elements that can't be created in EEZ Studio,
- * such as scale section pointers for the wind indicators.
+ * Creates custom UI elements that can't be made in EEZ Studio.
+ * Called once from instrumentDataUpdateUI after screen objects exist.
  * 
- * NOTE: Most widgets should be created in EEZ Studio, not here.
- * 
- * @param main_screen_obj The main screen object (used as parent for any needed elements)
+ * @param main_screen_obj The main screen object
  */
 void custom_screen_main_extensions(lv_obj_t *main_screen_obj) {
-    if (extensions_initialized) return;  // Only initialize once
+    if (extensions_initialized) return;
     
     // Initialize placeholder
     custom_objects.placeholder = NULL;
+    custom_objects.volts_needle = NULL;
     
-    // Fix the angle ranges for the dial and awd_indicator
-    lv_scale_set_angle_range(objects.dial, 300);
-    lv_scale_set_angle_range(objects.awd_indicator, 360);
-    
-    // Create a style for the apparent wind direction indicator (on dial)
-    static lv_style_t awd_style;
-    lv_style_init(&awd_style);
-    lv_style_set_line_color(&awd_style, lv_color_black());
-    lv_style_set_line_width(&awd_style, 10);  // Thick marker
-
-    // Create a style for the true wind direction indicator (on outer ring)
-    static lv_style_t twd_style;
-    lv_style_init(&twd_style);
-    lv_style_set_line_color(&twd_style, lv_color_black());
-    lv_style_set_line_width(&twd_style, 6);  // Slightly thinner
-   
-    // Create AWD pointer section on the dial (inner scale)
-    extension_awd_pointer = lv_scale_add_section(objects.dial);
-    if (extension_awd_pointer != NULL) {
-        lv_scale_section_set_style(extension_awd_pointer, LV_PART_INDICATOR, &awd_style);
-        lv_scale_section_set_range(extension_awd_pointer, 0, 5);  // Initial position
+    // Create custom wind widget directly on main screen
+    // Positioned at top-left (0, 0), size 272x272
+    if (main_screen_obj != NULL) {
+        wind_widget = wind_widget_create(main_screen_obj);
+        if (wind_widget != NULL) {
+            lv_obj_set_pos(wind_widget, 0, 0);
+        }
     }
     
-    // Create TWD pointer section on awd_indicator (outer scale)
-    extension_twd_pointer = lv_scale_add_section(objects.awd_indicator);
-    if (extension_twd_pointer != NULL) {
-        lv_scale_section_set_style(extension_twd_pointer, LV_PART_INDICATOR, &twd_style);
-        lv_scale_section_set_range(extension_twd_pointer, 0, 5);  // Initial position
+    // Create voltage scale needle line
+    // The needle is a line object that lv_scale_set_line_needle_value() will position
+    if (objects.ui_volts != NULL) {
+        volts_needle_line = lv_line_create(objects.ui_volts);
+        if (volts_needle_line != NULL) {
+            // Style the needle - red line for visibility
+            lv_obj_set_style_line_width(volts_needle_line, 3, 0);
+            lv_obj_set_style_line_color(volts_needle_line, lv_color_hex(0xFF0000), 0);
+            lv_obj_set_style_line_rounded(volts_needle_line, true, 0);
+            
+            // Store in custom objects
+            custom_objects.volts_needle = volts_needle_line;
+            
+            // Initialize to middle of range (12V)
+            lv_scale_set_line_needle_value(objects.ui_volts, volts_needle_line, 20, 12);
+        }
     }
     
     // Create connection status overlay (initially hidden)
@@ -68,49 +78,32 @@ void custom_screen_main_extensions(lv_obj_t *main_screen_obj) {
         lv_obj_set_style_pad_all(connection_status_overlay, 8, 0);
         lv_obj_set_style_radius(connection_status_overlay, 4, 0);
         lv_obj_center(connection_status_overlay);
-        lv_obj_add_flag(connection_status_overlay, LV_OBJ_FLAG_HIDDEN);  // Start hidden
+        lv_obj_add_flag(connection_status_overlay, LV_OBJ_FLAG_HIDDEN);
     }
     
     extensions_initialized = true;
 }
 
 /**
+ * @brief Get the custom wind widget
+ */
+lv_obj_t* get_wind_widget(void) {
+    return wind_widget;
+}
+
+/**
  * @brief Safely get object dimensions with forced layout update
  */
-void get_object_dimensions(lv_obj_t* obj, lv_coord_t* x, lv_coord_t* y, lv_coord_t* width, lv_coord_t* height) {
+void get_object_dimensions(lv_obj_t* obj, lv_coord_t* x, lv_coord_t* y, 
+                           lv_coord_t* width, lv_coord_t* height) {
     if (obj == NULL) return;
     
-    // Force immediate layout calculation to get accurate dimensions
     lv_obj_update_layout(obj);
     
-    // Get position if requested
     if (x != NULL) *x = lv_obj_get_x(obj);
     if (y != NULL) *y = lv_obj_get_y(obj);
-    
-    // Get size if requested
     if (width != NULL) *width = lv_obj_get_width(obj);
     if (height != NULL) *height = lv_obj_get_height(obj);
-}
-
-/**
- * @brief Get the AWS display widget (placeholder, returns NULL)
- */
-lv_obj_t* get_extension_aws_display(void) {
-    return NULL;  // No longer used - AWS is now an EEZ widget
-}
-
-/**
- * @brief Get the apparent wind angle pointer (scale section)
- */
-lv_scale_section_t* get_extension_awd_pointer(void) {
-    return extension_awd_pointer;
-}
-
-/**
- * @brief Get the true wind direction pointer (scale section)
- */
-lv_scale_section_t* get_extension_twd_pointer(void) {
-    return extension_twd_pointer;
 }
 
 /**
@@ -135,9 +128,36 @@ void hide_connection_lost_overlay(void) {
 }
 
 /**
- * @brief Check if connection overlay is currently visible
+ * @brief Check if connection overlay is visible
  */
 bool is_connection_overlay_visible(void) {
     if (connection_status_overlay == NULL) return false;
     return !lv_obj_has_flag(connection_status_overlay, LV_OBJ_FLAG_HIDDEN);
+}
+
+/**
+ * @brief Update the voltage scale needle to show a value
+ * 
+ * Uses lv_scale_set_line_needle_value() to position the needle.
+ * The scale range is 10-14V as configured in EEZ Studio.
+ */
+void update_volts_scale(float voltage) {
+    if (volts_needle_line == NULL || objects.ui_volts == NULL) return;
+    
+    // Clamp voltage to scale range (10-14V)
+    if (voltage < 10.0f) voltage = 10.0f;
+    if (voltage > 14.0f) voltage = 14.0f;
+    
+    // Update needle position
+    // needle_length of 20 pixels works well for the scale size
+    // The value should be in the scale's range (10-14), converted to int32_t
+    // Since scale range is integers, we pass voltage directly rounded
+    lv_scale_set_line_needle_value(objects.ui_volts, volts_needle_line, 20, (int32_t)(voltage + 0.5f));
+}
+
+/**
+ * @brief Get the voltage scale needle object
+ */
+lv_obj_t* get_volts_needle(void) {
+    return volts_needle_line;
 }

@@ -17,8 +17,6 @@
 // Add getter for each widget you create in EEZ Studio
 // ============================================================================
 
-DEFINE_EEZ_WIDGET_GETTER(ui_aws)
-
 DEFINE_EEZ_WIDGET_GETTER(ui_sog)
 
 DEFINE_EEZ_WIDGET_GETTER(ui_sog_avg)
@@ -26,6 +24,12 @@ DEFINE_EEZ_WIDGET_GETTER(ui_sog_avg)
 DEFINE_EEZ_WIDGET_GETTER(ui_sog_max)
 
 DEFINE_EEZ_WIDGET_GETTER(ui_cog)
+
+DEFINE_EEZ_WIDGET_GETTER(ui_date)
+
+DEFINE_EEZ_WIDGET_GETTER(ui_time)
+
+DEFINE_EEZ_WIDGET_GETTER(ui_volts)
 
 // ============================================================================
 // Null getter for widgets not yet created or handled separately
@@ -37,6 +41,3 @@ DEFINE_WIDGET_GETTER_EXPR(null, nullptr)
 DEFINE_WIDGET_GETTER_EXPR(ui_depth, nullptr)
 DEFINE_WIDGET_GETTER_EXPR(ui_heading, nullptr)
 DEFINE_WIDGET_GETTER_EXPR(ui_status, nullptr)
-// ui_date and ui_time exist in EEZ-generated code
-DEFINE_EEZ_WIDGET_GETTER(ui_date)
-DEFINE_EEZ_WIDGET_GETTER(ui_time)
