@@ -1,12 +1,17 @@
 /*
  * TikiRemote Button Handler Implementation
  * 
- * Provides debounced button input handling for menu navigation.
- * Buttons are active-low with internal pull-ups.
+ * Uses GPIO interrupts with FreeRTOS queue for responsive button detection.
+ * ISR captures raw GPIO events (pin + state + timestamp) and posts to a queue.
+ * Main loop drains queue, performs software debouncing, and fires callbacks.
+ * 
+ * See ADR-003: GPIO Interrupt Button Handling
  */
 
 #include "button_handler.h"
 #include "config.h"
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
 
 // ============================================================================
 // Configuration
@@ -21,6 +26,19 @@
 // Repeat rate for held buttons (navigation)
 #define REPEAT_INITIAL_MS    400
 #define REPEAT_RATE_MS       150
+
+// Queue depth for ISR-to-task communication
+#define BUTTON_QUEUE_SIZE    16
+
+// ============================================================================
+// ISR Event Structure (posted from ISR to queue)
+// ============================================================================
+
+typedef struct {
+    uint8_t pin;
+    bool    pressed;    // true = pressed (active-low inverted)
+    uint32_t timestamp; // millis() at time of interrupt
+} ButtonISREvent;
 
 // ============================================================================
 // Internal State
@@ -43,16 +61,32 @@ static ButtonCallback _callback = nullptr;
 static ButtonEvent _pending_event = {BUTTON_NONE, BUTTON_EVENT_NONE, 0};
 static bool _initialized = false;
 
+// FreeRTOS queue for ISR-to-task communication
+static QueueHandle_t _button_queue = nullptr;
+
+// ============================================================================
+// GPIO ISR Handler (runs in interrupt context - minimal work only!)
+// ============================================================================
+
+static void IRAM_ATTR button_isr_handler(void* arg) {
+    uint8_t pin = (uint8_t)(uintptr_t)arg;
+    
+    ButtonISREvent evt;
+    evt.pin = pin;
+    evt.pressed = (gpio_get_level((gpio_num_t)pin) == 0); // Active-low
+    evt.timestamp = (uint32_t)xTaskGetTickCountFromISR(); // Tick count (converted to ms later)
+    
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    xQueueSendFromISR(_button_queue, &evt, &xHigherPriorityTaskWoken);
+    
+    if (xHigherPriorityTaskWoken) {
+        portYIELD_FROM_ISR();
+    }
+}
+
 // ============================================================================
 // Internal Functions
 // ============================================================================
-
-/**
- * Read raw button state (true = pressed, accounting for active-low)
- */
-static bool read_button_raw(uint8_t pin) {
-    return digitalRead(pin) == LOW;
-}
 
 /**
  * Map button index to ButtonId
@@ -67,6 +101,16 @@ static ButtonId index_to_button_id(int index) {
 }
 
 /**
+ * Map pin number to button index
+ */
+static int pin_to_index(uint8_t pin) {
+    for (int i = 0; i < 3; i++) {
+        if (_buttons[i].pin == pin) return i;
+    }
+    return -1;
+}
+
+/**
  * Fire a button event (via callback and/or pending event)
  */
 static void fire_event(ButtonId button, ButtonEventType event_type, uint32_t duration) {
@@ -76,7 +120,7 @@ static void fire_event(ButtonId button, ButtonEventType event_type, uint32_t dur
         .duration_ms = duration
     };
     
-    // Debug output arrays (declared first)
+    // Debug output arrays
     const char* btn_names[] = {"NONE", "UP", "DOWN", "ENTER"};
     const char* evt_names[] = {"NONE", "PRESSED", "RELEASED", "HELD", "REPEAT", "SLEEP_REQUEST"};
     
@@ -85,18 +129,14 @@ static void fire_event(ButtonId button, ButtonEventType event_type, uint32_t dur
     
     // Call callback if registered
     if (_callback != nullptr) {
-        Serial.printf("[BTN] About to call callback for %s %s\n", 
-            btn_names[button], evt_names[event_type]);
         _callback(&event);
-        Serial.printf("[BTN] Callback returned for %s %s\n", 
-            btn_names[button], evt_names[event_type]);
-    } else {
-        Serial.println("[BTN] WARNING: No callback registered!");
     }
     
-    // Debug output for all events (to diagnose sleep function)
-    Serial.printf("[BTN] %s %s (held %lums)\n", 
-        btn_names[button], evt_names[event_type], duration);
+    // Log significant events only (reduce serial overhead)
+    if (event_type == BUTTON_EVENT_SLEEP_REQUEST || event_type == BUTTON_EVENT_HELD) {
+        Serial.printf("[BTN] %s %s (held %lums)\n", 
+            btn_names[button], evt_names[event_type], duration);
+    }
 }
 
 // ============================================================================
@@ -104,6 +144,13 @@ static void fire_event(ButtonId button, ButtonEventType event_type, uint32_t dur
 // ============================================================================
 
 void buttonHandlerInit(void) {
+    // Create FreeRTOS queue for ISR events
+    _button_queue = xQueueCreate(BUTTON_QUEUE_SIZE, sizeof(ButtonISREvent));
+    if (_button_queue == nullptr) {
+        Serial.println("[BTN] ERROR: Failed to create button queue!");
+        return;
+    }
+    
     // Configure GPIO pins with internal pull-ups
     pinMode(BUTTON_UP_PIN, INPUT_PULLUP);
     pinMode(BUTTON_ENTER_PIN, INPUT_PULLUP);
@@ -128,27 +175,56 @@ void buttonHandlerInit(void) {
     
     _callback = nullptr;
     _pending_event = {BUTTON_NONE, BUTTON_EVENT_NONE, 0};
+    
+    // Install GPIO ISR service (shared across all pins)
+    gpio_install_isr_service(0);
+    
+    // Attach interrupts for each button (ANYEDGE = both press and release)
+    gpio_isr_handler_add((gpio_num_t)BUTTON_UP_PIN, button_isr_handler, (void*)(uintptr_t)BUTTON_UP_PIN);
+    gpio_set_intr_type((gpio_num_t)BUTTON_UP_PIN, GPIO_INTR_ANYEDGE);
+    
+    gpio_isr_handler_add((gpio_num_t)BUTTON_ENTER_PIN, button_isr_handler, (void*)(uintptr_t)BUTTON_ENTER_PIN);
+    gpio_set_intr_type((gpio_num_t)BUTTON_ENTER_PIN, GPIO_INTR_ANYEDGE);
+    
+    gpio_isr_handler_add((gpio_num_t)BUTTON_DOWN_PIN, button_isr_handler, (void*)(uintptr_t)BUTTON_DOWN_PIN);
+    gpio_set_intr_type((gpio_num_t)BUTTON_DOWN_PIN, GPIO_INTR_ANYEDGE);
+    
     _initialized = true;
     
-    Serial.println("[BTN] Button handler initialized");
+    Serial.println("[BTN] Button handler initialized (interrupt-driven)");
     Serial.printf("[BTN] Pins: UP=%d, ENTER=%d, DOWN=%d\n", 
         BUTTON_UP_PIN, BUTTON_ENTER_PIN, BUTTON_DOWN_PIN);
 }
 
 void buttonHandlerLoop(void) {
-    if (!_initialized) return;
+    if (!_initialized || _button_queue == nullptr) return;
     
     uint32_t now = millis();
     
+    // ====================================================================
+    // Step 1: Drain ISR queue and update raw states
+    // ====================================================================
+    ButtonISREvent isr_evt;
+    while (xQueueReceive(_button_queue, &isr_evt, 0) == pdTRUE) {
+        int idx = pin_to_index(isr_evt.pin);
+        if (idx < 0) continue;
+        
+        ButtonState* btn = &_buttons[idx];
+        bool new_raw = isr_evt.pressed;
+        
+        // Update raw state and record change time
+        if (new_raw != btn->last_raw_state) {
+            btn->last_raw_state = new_raw;
+            // Convert tick count to approximate millis
+            btn->last_change_ms = pdTICKS_TO_MS(isr_evt.timestamp);
+        }
+    }
+    
+    // ====================================================================
+    // Step 2: Process debouncing and generate events (same logic as before)
+    // ====================================================================
     for (int i = 0; i < 3; i++) {
         ButtonState* btn = &_buttons[i];
-        bool raw = read_button_raw(btn->pin);
-        
-        // Check if raw state changed
-        if (raw != btn->last_raw_state) {
-            btn->last_raw_state = raw;
-            btn->last_change_ms = now;
-        }
         
         // Debounce: only update debounced state if stable for DEBOUNCE_MS
         if ((now - btn->last_change_ms) >= DEBOUNCE_MS) {
