@@ -231,11 +231,35 @@ void create_screen_main() {
 void tick_screen_main() {
 }
 
+void create_screen_sleep() {
+    lv_obj_t *obj = lv_obj_create(0);
+    objects.sleep = obj;
+    lv_obj_set_pos(obj, 0, 0);
+    lv_obj_set_size(obj, 792, 272);
+    {
+        lv_obj_t *parent_obj = obj;
+        {
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            lv_obj_set_pos(obj, 283, 175);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_transform_rotation(obj, 2700, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &ui_font_oswald_semi_bold36, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text(obj, "Sleep");
+        }
+    }
+    
+    tick_screen_sleep();
+}
+
+void tick_screen_sleep() {
+}
+
 
 
 typedef void (*tick_screen_func_t)();
 tick_screen_func_t tick_screen_funcs[] = {
     tick_screen_main,
+    tick_screen_sleep,
 };
 void tick_screen(int screen_index) {
     tick_screen_funcs[screen_index]();
@@ -250,6 +274,7 @@ void create_screens() {
     lv_disp_set_theme(dispp, theme);
     
     create_screen_main();
+    create_screen_sleep();
 }
 
 

@@ -10,10 +10,13 @@
 #include "wifi_manager.h"
 #include "signalk_client.h"
 #include "button_handler.h"
+#include "../ui/ui.h"
+#include "../ui/screens.h"
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include <esp_err.h>
 #include <driver/gpio.h>
+#include <lvgl.h>
 
 // Forward declarations
 extern DisplayManager displayManager;
@@ -70,6 +73,37 @@ void sleepManagerRequestSleep(void) {
     Serial.println("\n[SLEEP] ========================================");
     Serial.println("[SLEEP] Entering Deep Sleep");
     Serial.println("[SLEEP] ========================================");
+    
+    // Step 0: Show sleep screen and update display
+    Serial.println("[SLEEP] Step 0: Showing sleep screen...");
+    if (displayManager.isReady()) {
+        // Switch to sleep screen
+        loadScreen(SCREEN_ID_SLEEP);
+        
+        // Process LVGL to render the sleep screen
+        // Call lv_timer_handler multiple times to ensure all updates are processed
+        for (int i = 0; i < 10; i++) {
+            lv_timer_handler();
+            delay(10);
+        }
+        
+        // Trigger display refresh
+        displayManager.refresh();
+        
+        // Wait for LVGL to flush the screen to the display
+        // Process LVGL until the screen is flushed
+        unsigned long flush_start = millis();
+        while (!displayManager.isScreenFlushed() && (millis() - flush_start < 2000)) {
+            lv_timer_handler();
+            delay(10);
+        }
+        
+        // Additional delay to ensure display update completes
+        delay(500);
+        Serial.println("[SLEEP] Sleep screen displayed");
+    } else {
+        Serial.println("[SLEEP] Display not ready, skipping sleep screen");
+    }
     
     // Step 1: Disconnect SignalK WebSocket
     Serial.println("[SLEEP] Step 1: Disconnecting SignalK...");
