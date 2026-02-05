@@ -198,6 +198,15 @@ void DisplayManager::powerOff() {
     }
 }
 
+void DisplayManager::hibernate() {
+    if (_display) {
+        Serial.println("[DISPLAY] Hibernating E-Paper display");
+        _display->hibernate();  // GxEPD2 built-in method to put display in deep sleep
+    }
+    powerOff();  // Cut power via GPIO 7
+    Serial.println("[DISPLAY] Display hibernated and powered off");
+}
+
 // ============================================================================
 // State Management
 // ============================================================================

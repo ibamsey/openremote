@@ -6,6 +6,7 @@
  */
 
 #include "button_handler.h"
+#include "config.h"
 
 // ============================================================================
 // Configuration
@@ -31,6 +32,7 @@ typedef struct {
     bool debounced_state;       // Debounced state
     bool event_fired;           // Has PRESSED event been fired?
     bool held_fired;            // Has HELD event been fired?
+    bool sleep_fired;           // Has SLEEP_REQUEST event been fired?
     uint32_t last_change_ms;    // Time of last state change (for debounce)
     uint32_t press_start_ms;    // Time when button was pressed
     uint32_t last_repeat_ms;    // Time of last repeat event
@@ -74,17 +76,25 @@ static void fire_event(ButtonId button, ButtonEventType event_type, uint32_t dur
         .duration_ms = duration
     };
     
+    // Debug output arrays (declared first)
+    const char* btn_names[] = {"NONE", "UP", "DOWN", "ENTER"};
+    const char* evt_names[] = {"NONE", "PRESSED", "RELEASED", "HELD", "REPEAT", "SLEEP_REQUEST"};
+    
     // Store as pending event for polling mode
     _pending_event = event;
     
     // Call callback if registered
     if (_callback != nullptr) {
+        Serial.printf("[BTN] About to call callback for %s %s\n", 
+            btn_names[button], evt_names[event_type]);
         _callback(&event);
+        Serial.printf("[BTN] Callback returned for %s %s\n", 
+            btn_names[button], evt_names[event_type]);
+    } else {
+        Serial.println("[BTN] WARNING: No callback registered!");
     }
     
-    // Debug output
-    const char* btn_names[] = {"NONE", "UP", "DOWN", "ENTER"};
-    const char* evt_names[] = {"NONE", "PRESSED", "RELEASED", "HELD", "REPEAT"};
+    // Debug output for all events (to diagnose sleep function)
     Serial.printf("[BTN] %s %s (held %lums)\n", 
         btn_names[button], evt_names[event_type], duration);
 }
@@ -110,6 +120,7 @@ void buttonHandlerInit(void) {
         _buttons[i].debounced_state = false;
         _buttons[i].event_fired = false;
         _buttons[i].held_fired = false;
+        _buttons[i].sleep_fired = false;
         _buttons[i].last_change_ms = now;
         _buttons[i].press_start_ms = 0;
         _buttons[i].last_repeat_ms = 0;
@@ -161,6 +172,7 @@ void buttonHandlerLoop(void) {
                     fire_event(button_id, BUTTON_EVENT_RELEASED, duration);
                     btn->event_fired = false;
                     btn->held_fired = false;
+                    btn->sleep_fired = false;
                 }
             }
         }
@@ -174,6 +186,23 @@ void buttonHandlerLoop(void) {
             if (!btn->held_fired && held_duration >= LONG_PRESS_MS) {
                 btn->held_fired = true;
                 fire_event(button_id, BUTTON_EVENT_HELD, held_duration);
+            }
+            
+            // Fire SLEEP_REQUEST event for ENTER button after 4 seconds
+            if (button_id == BUTTON_ENTER && !btn->sleep_fired) {
+                // Log progress every second while holding
+                static unsigned long last_progress_log = 0;
+                if (now - last_progress_log >= 1000) {
+                    last_progress_log = now;
+                    Serial.printf("[BTN] ENTER held: %lums / %dms (sleep threshold)\n", 
+                        held_duration, SLEEP_HOLD_THRESHOLD_MS);
+                }
+                
+                if (held_duration >= SLEEP_HOLD_THRESHOLD_MS) {
+                    btn->sleep_fired = true;
+                    Serial.println("[BTN] ENTER held for 4s - triggering sleep!");
+                    fire_event(button_id, BUTTON_EVENT_SLEEP_REQUEST, held_duration);
+                }
             }
             
             // Fire REPEAT events for navigation buttons (UP/DOWN)

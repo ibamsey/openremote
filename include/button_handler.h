@@ -43,7 +43,8 @@ typedef enum {
     BUTTON_EVENT_PRESSED,       // Button just pressed
     BUTTON_EVENT_RELEASED,      // Button just released
     BUTTON_EVENT_HELD,          // Button held for long press threshold
-    BUTTON_EVENT_REPEAT         // Button repeating (for held navigation)
+    BUTTON_EVENT_REPEAT,        // Button repeating (for held navigation)
+    BUTTON_EVENT_SLEEP_REQUEST  // Button held for sleep threshold (4 seconds)
 } ButtonEventType;
 
 typedef struct {

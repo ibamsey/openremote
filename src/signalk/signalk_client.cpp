@@ -509,6 +509,25 @@ void SignalKClient::_storeValue(const String& path, float value, const String& s
     }
 }
 
+/**
+ * @brief Store a string value from SignalK (e.g., navigation.datetime)
+ * 
+ * Unlike _storeValue() which handles numeric data, this function handles
+ * SignalK paths that return string values. Currently used for:
+ * - navigation.datetime (ISO 8601 UTC timestamp)
+ * 
+ * The callback is invoked after storing, allowing instrument_data to process
+ * the string (e.g., parse datetime and convert to local timezone).
+ * 
+ * @param path      SignalK path (e.g., "navigation.datetime")
+ * @param value     String value from SignalK
+ * @param source    Data source identifier
+ * @param timestamp Timestamp of the data
+ * 
+ * @note If mutex acquisition fails (timeout), the value is dropped and an
+ *       error is logged. This can cause string-based displays (like time)
+ *       to stop updating while numeric displays continue working.
+ */
 void SignalKClient::_storeStringValue(const String& path, const String& value, const String& source, unsigned long timestamp) {
     if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
         SignalKValue& cached = _cached_values[path];
@@ -519,11 +538,25 @@ void SignalKClient::_storeStringValue(const String& path, const String& value, c
         cached.is_string = true;
         cached.valid = true;
         
+        // Update last data received timestamp for connection health monitoring
+        // Note: This was previously missing for string values, causing connection
+        // health checks to potentially fail even when datetime was being received
+        _last_data_received = millis();
+        
         xSemaphoreGive(_data_mutex);
         
-        // Notify callback
+        // Notify registered callback (e.g., onSignalKData in main.cpp)
+        // The callback can then route to appropriate handler
         if (_data_callback) {
             _data_callback(path, cached);
+        }
+    } else {
+        // Mutex timeout - this can cause time display to freeze!
+        // If this error appears, investigate mutex contention
+        static unsigned long last_string_mutex_error = 0;
+        if (millis() - last_string_mutex_error > 5000) {
+            Serial.printf("[SIGNALK] String mutex timeout for path: %s\n", path.c_str());
+            last_string_mutex_error = millis();
         }
     }
 }

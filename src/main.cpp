@@ -11,6 +11,7 @@
  */
 
 #include <Arduino.h>
+#include <WiFi.h>
 #include <lvgl.h>  // Ensure LVGL is linked
 #include "config.h"
 #include "wifi_manager.h"
@@ -18,6 +19,7 @@
 #include "signalk_client.h"
 #include "instrument_data.h"
 #include "button_handler.h"
+#include "sleep_manager.h"
 #include "user/boot_console.h"
 #include "user/wind_widget.h"
 #include "user/screen_extensions.h"
@@ -58,6 +60,20 @@ void onButtonEvent(const ButtonEvent* event);
 // ============================================================================
 
 void onButtonEvent(const ButtonEvent* event) {
+    // Debug: log all events received
+    const char* btn_names[] = {"NONE", "UP", "DOWN", "ENTER"};
+    const char* evt_names[] = {"NONE", "PRESSED", "RELEASED", "HELD", "REPEAT", "SLEEP_REQUEST"};
+    Serial.printf("[APP] Button callback: %s %s (held %lums)\n", 
+        btn_names[event->button], evt_names[event->event], event->duration_ms);
+    
+    // Handle sleep request (4-second hold on ENTER)
+    if (event->event == BUTTON_EVENT_SLEEP_REQUEST && event->button == BUTTON_ENTER) {
+        Serial.println("[APP] Sleep requested - entering deep sleep");
+        Serial.flush();  // Ensure output is sent
+        sleepManagerRequestSleep();
+        return;  // This should never return, but just in case
+    }
+    
     // Only handle PRESSED events for now (immediate response)
     if (event->event != BUTTON_EVENT_PRESSED) return;
     
@@ -226,6 +242,9 @@ static void initAfterWiFiUp() {
     buttonHandlerInit();
     buttonHandlerSetCallback(onButtonEvent);
     buttons_initialized = true;
+    
+    // Initialize sleep manager (after buttons)
+    sleepManagerInit();
 
     Serial.printf("Free Heap after display: %d bytes\n\n", ESP.getFreeHeap());
 
@@ -322,6 +341,10 @@ void setup() {
     Serial.println("  TikiRemote - Marine Instrument Display");
     Serial.println("  Phase 6: Marine Instrument UI");
     Serial.println("========================================\n");
+    
+    // Check wake reason (if woke from deep sleep)
+    // This is just a register read, doesn't affect WiFi timing
+    sleepManagerCheckWakeReason();
     
     Serial.printf("Free Heap: %d bytes\n", ESP.getFreeHeap());
     Serial.printf("Min Free Heap: %d bytes\n", ESP.getMinFreeHeap());

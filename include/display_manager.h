@@ -58,6 +58,7 @@ public:
     void clear();
     void powerOn();
     void powerOff();
+    void hibernate();  // Put display into deep sleep (hibernate + power off)
     
     // LVGL integration
     lv_display_t* getLvDisplay() { return _lv_display; }

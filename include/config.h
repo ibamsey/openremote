@@ -88,4 +88,11 @@
 #define ENABLE_WIFI_STRESS_TEST 0  // Set to 1 to enable stress test on boot
 #define WIFI_STRESS_TEST_CYCLES 10
 
+// ============================================================================
+// Deep Sleep Configuration
+// ============================================================================
+
+#define SLEEP_HOLD_THRESHOLD_MS  4000   // Hold ENTER for 4s to sleep
+#define WAKEUP_BUTTON_PIN        BUTTON_ENTER_PIN  // GPIO 5
+
 #endif // CONFIG_H

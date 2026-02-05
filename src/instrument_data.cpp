@@ -108,26 +108,82 @@ void instrumentDataHandleSignalK(const String& path, const SignalKValue& value) 
     }
 }
 
-// Handle datetime string (called from SignalK string value callback)
+// ============================================================================
+// DateTime Handling
+// ============================================================================
+//
+// DateTime is handled separately from other SignalK data because:
+// 1. SignalK sends datetime as an ISO 8601 string, not a numeric value
+// 2. Timezone conversion (UTC → BST) requires string parsing
+// 3. The UI displays formatted time/date strings, not raw values
+//
+// Data flow:
+//   SignalK "navigation.datetime" (string)
+//     → onSignalKData() callback in main.cpp
+//     → instrumentDataHandleDateTime() (this function)
+//     → parseAndFormatUTC() in datetime_utils.cpp
+//     → _instrument_data.time_string / date_string
+//     → instrumentDataUpdateUI() updates LVGL labels
+//
+// Known issue: If mutex acquisition fails (timeout), the datetime will not
+// update. This can cause the time display to freeze while other UI elements
+// continue updating. Error logging has been added to diagnose this.
+// ============================================================================
+
+/**
+ * @brief Handle datetime string from SignalK navigation.datetime path
+ * 
+ * Parses an ISO 8601 UTC timestamp and converts it to BST (British Summer Time)
+ * for display. The parsed time/date are stored in InstrumentData for UI update.
+ * 
+ * @param utc_datetime_string ISO 8601 format string, e.g. "2026-01-26T18:30:00.000Z"
+ * 
+ * @note This function is thread-safe (uses mutex protection)
+ * @note If mutex acquisition fails, the function logs an error and returns
+ *       without updating. This can cause time display to freeze.
+ */
 void instrumentDataHandleDateTime(const String& utc_datetime_string) {
-    if (_data_mutex == nullptr) return;
+    if (_data_mutex == nullptr) {
+        Serial.println("[DATETIME] ERROR: mutex is null!");
+        return;
+    }
     
     if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
         _instrument_data.last_update = millis();
         
         // Parse UTC timestamp and format as BST time and date
+        // parseAndFormatUTC validates the string format and converts to local time
         if (parseAndFormatUTC(utc_datetime_string, 
                               _instrument_data.time_string, sizeof(_instrument_data.time_string),
                               _instrument_data.date_string, sizeof(_instrument_data.date_string))) {
             _instrument_data.datetime_valid = true;
         } else {
-            // Invalid timestamp
+            // Invalid timestamp - log for debugging (rate-limited to every 10s)
+            // Common causes: malformed string, missing 'T' separator, wrong length
+            static unsigned long last_parse_error_log = 0;
+            if (millis() - last_parse_error_log > 10000) {
+                Serial.printf("[DATETIME] Parse failed for: '%s' (len=%d)\n", 
+                              utc_datetime_string.c_str(), utc_datetime_string.length());
+                last_parse_error_log = millis();
+            }
             strcpy(_instrument_data.time_string, "--:--");
             strcpy(_instrument_data.date_string, "-- --:--:--");
             _instrument_data.datetime_valid = false;
         }
         
         xSemaphoreGive(_data_mutex);
+    } else {
+        // Mutex timeout - this is the most likely cause of time not updating!
+        // If this message appears in logs, investigate what is holding the mutex.
+        // Possible causes:
+        // - Another task holding mutex too long
+        // - Deadlock condition
+        // - Heavy processing in UI update code
+        static unsigned long last_mutex_error_log = 0;
+        if (millis() - last_mutex_error_log > 5000) {
+            Serial.println("[DATETIME] ERROR: Failed to acquire mutex (timeout)!");
+            last_mutex_error_log = millis();
+        }
     }
 }
 
@@ -150,23 +206,69 @@ void instrumentDataUpdateUI() {
     // Uses pointer offset math instead of strcmp_P - much faster
     signalkBindingUpdateAllWidgets();
     
-    // Update date/time widgets (handled separately as strings)
+    // ========================================================================
+    // DateTime UI Update
+    // ========================================================================
+    // DateTime is handled separately from numeric SignalK data because it
+    // involves string values that have already been parsed and formatted.
+    // 
+    // Troubleshooting time display freezes:
+    // 1. Check for "[DATETIME] ERROR: Failed to acquire mutex" in logs
+    // 2. Check "[DATETIME] State:" periodic log (every 30s) to see if data is stale
+    // 3. Verify "[SK] navigation.datetime = ..." appears in logs (data receiving)
+    // 4. Check for "[DATETIME] Parse failed" (malformed timestamps)
+    // ========================================================================
     if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        // Periodic debug log for datetime state - helps diagnose time freeze issues
+        // If time freezes but this log shows updating values, the UI update is broken
+        // If this log shows stale values, the parsing/storage is broken
+        static unsigned long last_datetime_debug = 0;
+        if (millis() - last_datetime_debug > 30000) {  // Every 30 seconds
+            Serial.printf("[DATETIME] State: valid=%s, time='%s', date='%s'\n",
+                          _instrument_data.datetime_valid ? "true" : "false",
+                          _instrument_data.time_string,
+                          _instrument_data.date_string);
+            last_datetime_debug = millis();
+        }
+        
         if (_instrument_data.datetime_valid) {
+            // Get widget pointers via getters (abstraction for EEZ compatibility)
             extern lv_obj_t* get_widget_ui_time(void);
             extern lv_obj_t* get_widget_ui_date(void);
             
             lv_obj_t* time_widget = get_widget_ui_time();
             lv_obj_t* date_widget = get_widget_ui_date();
             
+            // Update time label (format: "HH:MM" in BST)
             if (time_widget != nullptr) {
                 lv_label_set_text(time_widget, _instrument_data.time_string);
+            } else {
+                // Log only once to avoid spam - this indicates EEZ UI config issue
+                static bool logged_time_null = false;
+                if (!logged_time_null) {
+                    Serial.println("[DATETIME] WARNING: time_widget is NULL!");
+                    logged_time_null = true;
+                }
             }
+            // Update date label (format: "Ddd DD:MM:YY" in BST)
             if (date_widget != nullptr) {
                 lv_label_set_text(date_widget, _instrument_data.date_string);
+            } else {
+                static bool logged_date_null = false;
+                if (!logged_date_null) {
+                    Serial.println("[DATETIME] WARNING: date_widget is NULL!");
+                    logged_date_null = true;
+                }
             }
         }
         xSemaphoreGive(_data_mutex);
+    } else {
+        // Mutex timeout during UI update - log this
+        static unsigned long last_ui_mutex_error = 0;
+        if (millis() - last_ui_mutex_error > 5000) {
+            Serial.println("[DATETIME] ERROR: UI mutex timeout - time display may be stale!");
+            last_ui_mutex_error = millis();
+        }
     }
     
     // Update voltage scale with battery voltage

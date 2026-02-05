@@ -27,6 +27,15 @@ Complete trace of how marine data flows from the SignalK server to the e-paper d
 - LVGL UI element updates
 - Code snippets with line references
 
+### [DateTime Troubleshooting](datetime-troubleshooting.md)
+
+Guide for diagnosing and fixing datetime display issues:
+
+- DateTime data flow (ISO 8601 → BST formatted strings)
+- Common causes of time display freezing
+- Debug log messages and their meanings
+- Mutex timeout troubleshooting
+
 ---
 
 ## Architecture Decision Records (ADRs)
@@ -226,6 +235,7 @@ Connect at 115200 baud. Key prefixes:
 | `[SIGNALK]` | SignalK client |
 | `[DISPLAY]` | Display manager |
 | `[INSTRUMENTS]` | Data updates |
+| `[DATETIME]` | DateTime parsing and UI updates |
 | `[APP]` | Application status |
 | `[SK]` | Raw SignalK values |
 
