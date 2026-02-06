@@ -1,6 +1,6 @@
 # SignalK to Display Data Flow
 
-This document details how marine instrument data flows from the SignalK server to the e-paper display in the TikiRemote application.
+This document details how marine instrument data flows from the SignalK server to the e-paper display in the OpenRemote application.
 
 ## Overview
 

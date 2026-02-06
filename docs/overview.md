@@ -1,4 +1,4 @@
-# TikiRemote Documentation Overview
+# OpenRemote Documentation Overview
 
 This document provides an index to all project documentation.
 
@@ -7,10 +7,12 @@ This document provides an index to all project documentation.
 | Document | Purpose |
 |----------|---------|
 | [README.md](../README.md) | Project introduction and quick start |
+| [Coding Standards](coding_standards.md) | Code style, file headers, and conventions |
 | [config.h](../include/config.h) | Configuration reference |
 | [WiFi Client Guide](wifi_client_guide.md) | ESP32 WiFi configuration and troubleshooting |
 | [RTL8811AU Driver Guide](rtl8811au_driver_guide.md) | USB WiFi adapter driver installation and build process |
 | [EEZ Widget Binding Guide](eez_widget_binding_guide.md) | Step-by-step guide for adding SignalK widgets |
+| [Hardware Guide](hardware/hardware.md) | Hardware specifications and display details |
 
 ---
 
@@ -207,7 +209,7 @@ All runtime configuration in one place:
 // WiFi
 #define WIFI_SSID "OpenPlotter"
 #define WIFI_PASSWORD "..."
-#define WIFI_HOSTNAME "TikiRemote"
+#define WIFI_HOSTNAME "OpenRemote"
 
 // SignalK
 #define SIGNALK_HOST "10.42.0.1"

@@ -1,5 +1,5 @@
 /*
- * TikiRemote Button Handler
+ * OpenRemote Button Handler
  * 
  * Handles physical button input for menu navigation.
  * Buttons are active-low (pressed = LOW).
@@ -8,6 +8,24 @@
  *   UP:    GPIO4
  *   ENTER: GPIO5  
  *   DOWN:  GPIO6
+ * 
+ * See docs/adr/003-gpio-interrupt-button-handling.md for design decisions.
+ * 
+ * This file is part of OpenRemote.
+ * Copyright (C) 2026 Ian Bamsey
+ * 
+ * OpenRemote is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ * 
+ * OpenRemote is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public License
+ * along with OpenRemote. If not, see <https://www.gnu.org/licenses/>.
  */
 
 #ifndef BUTTON_HANDLER_H

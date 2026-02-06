@@ -1,4 +1,4 @@
-# TikiRemote Code Review — 6 February 2026
+# OpenRemote Code Review — 6 February 2026
 
 **Scope:** All custom code (`src/user/`, `src/main.cpp`, `src/instrument_data.cpp`, `src/signalk/`, `src/wifi/`, `src/display/`, `include/`). Generated `src/ui/` files excluded.
 

@@ -1,11 +1,27 @@
 /*
- * Wind Widget Header
+ * OpenRemote Wind Widget Header
  * 
- * Custom LVGL widget for displaying wind direction and speed
+ * Custom LVGL widget for displaying wind direction and speed.
  * - Partial 300° scale (30° to 330°) with no-go zone at top
  * - Clockwise scale direction
  * - Upright labels inside the dial
  * - AWS/TWS toggle functionality
+ * 
+ * This file is part of OpenRemote.
+ * Copyright (C) 2026 Ian Bamsey
+ * 
+ * OpenRemote is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ * 
+ * OpenRemote is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public License
+ * along with OpenRemote. If not, see <https://www.gnu.org/licenses/>.
  */
 
 #ifndef WIND_WIDGET_H

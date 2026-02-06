@@ -164,7 +164,7 @@ struct WiFiMetrics {
 // config.h
 #define WIFI_SSID "OpenPlotter"
 #define WIFI_PASSWORD "..."
-#define WIFI_HOSTNAME "TikiRemote"
+#define WIFI_HOSTNAME "OpenRemote"
 #define WIFI_CONNECT_TIMEOUT_MS 15000
 #define WIFI_RECONNECT_DELAY_MS 2000
 #define WIFI_RECONNECT_MAX_DELAY_MS 30000

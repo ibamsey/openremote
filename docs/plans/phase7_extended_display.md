@@ -1,10 +1,12 @@
 # Phase 7: Extended Instrument Display - Detailed Implementation Plan
 
+> **Note:** This is a historical development plan document. The features described here have been implemented. TODO comments in this document are from the development history and do not represent current work items.
+
 ## Overview
 
 **Goal**: Extend the marine instrument UI to display additional data (depth, COG, heading) in the unused screen area, and add data staleness indicators for improved usability.
 
-**Project Location**: `C:\Users\ian\projects\TikiRemote`
+**Project Location**: `C:\Users\ian\projects\OpenRemote`
 
 **Builds On**: Phase 6 (Marine Instrument UI) - Wind dial and SOG are working.
 
@@ -63,7 +65,7 @@ From SignalK subscriptions (already captured in `instrument_data.cpp`):
 
 ### 1.1 Update `src/ui/screens.h`
 
-**File**: `TikiRemote/src/ui/screens.h`
+**File**: `OpenRemote/src/ui/screens.h`
 
 **Action**: Add new object pointers to the `objects_t` structure for the extended display elements:
 
@@ -99,7 +101,7 @@ typedef struct _objects_t {
 
 ### 2.1 Update `src/ui/screens.c`
 
-**File**: `TikiRemote/src/ui/screens.c`
+**File**: `OpenRemote/src/ui/screens.c`
 
 **Action**: Add the extended display panel creation code in `create_screen_main()` after the SOG panel. The panel will contain:
 - **Depth display** (large, prominent)
@@ -247,7 +249,7 @@ typedef struct _objects_t {
 
 ### 3.1 Update `src/instrument_data.cpp`
 
-**File**: `TikiRemote/src/instrument_data.cpp`
+**File**: `OpenRemote/src/instrument_data.cpp`
 
 **Action**: Add UI update code for the new elements in `instrumentDataUpdateUI()`:
 
@@ -367,7 +369,7 @@ Start-Sleep -Seconds 2
 ### 5.2 Build Firmware
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 pio run -e esp32-s3-devkitc-1
 ```
 
@@ -416,7 +418,7 @@ pio device monitor -e esp32-s3-devkitc-1
 ### 6.1 Commit Changes
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 git add -A
 git commit -m "Phase 7: Extended instrument display with depth, COG, heading, and status indicator"
 ```

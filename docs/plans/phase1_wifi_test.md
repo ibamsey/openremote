@@ -1,10 +1,12 @@
 # Phase 1: Minimal WiFi Test - Detailed Implementation Plan
 
+> **Note:** This is a historical development plan document. The features described here have been implemented. TODO comments in this document are from the development history and do not represent current work items.
+
 ## Overview
 
 **Goal**: Create a minimal, standalone WiFi test firmware that establishes a reliable WiFi connection with comprehensive logging and testing capabilities.
 
-**Project Location**: All new code will be created in the **TikiRemote** workspace folder (`C:\Users\ian\projects\TikiRemote`). This is a fresh project built from scratch, using the existing `5.79-inch-E-ink-dashboard-with-LVGL-9` project as a reference for proven patterns.
+**Project Location**: All new code will be created in the **OpenRemote** workspace folder (`C:\Users\ian\projects\OpenRemote`). This is a fresh project built from scratch, using the existing `5.79-inch-E-ink-dashboard-with-LVGL-9` project as a reference for proven patterns.
 
 **Success Criteria**:
 - WiFi connects within 15 seconds on cold boot
@@ -47,12 +49,12 @@
 
 ### 1.1 Create Project Directory Structure
 
-**Location**: `C:\Users\ian\projects\TikiRemote`
+**Location**: `C:\Users\ian\projects\OpenRemote`
 
-Create the following directory structure in the TikiRemote workspace:
+Create the following directory structure in the OpenRemote workspace:
 
 ```
-TikiRemote/
+OpenRemote/
 ├── src/
 │   └── main.cpp              # Phase 1 WiFi test firmware (NEW)
 ├── include/
@@ -70,7 +72,7 @@ TikiRemote/
 **Action**: Create the directory structure:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 
 # Create directories
 New-Item -ItemType Directory -Force -Path src
@@ -84,17 +86,17 @@ New-Item -ItemType Directory -Force -Path test
 "# Test directory for unit tests" | Out-File -FilePath test\README -Encoding utf8
 ```
 
-**Verification**: Directory structure exists in TikiRemote folder
+**Verification**: Directory structure exists in OpenRemote folder
 
 ### 1.2 Create platformio.ini
 
-**File**: `TikiRemote/platformio.ini`
+**File**: `OpenRemote/platformio.ini`
 
 **Action**: Create the PlatformIO configuration file:
 
 ```ini
 ; PlatformIO Project Configuration File
-; TikiRemote - ESP32 Marine Display Project
+; OpenRemote - ESP32 Marine Display Project
 ;
 ; Phase 1: WiFi Test Firmware
 
@@ -127,10 +129,10 @@ monitor_speed = 115200
 default_envs = esp32-s3-devkitc-1
 ```
 
-**Action**: Create this file in `TikiRemote/platformio.ini`
+**Action**: Create this file in `OpenRemote/platformio.ini`
 
 **Verification**: 
-- File exists at `TikiRemote/platformio.ini`
+- File exists at `OpenRemote/platformio.ini`
 - PlatformIO recognizes the project
 
 ---
@@ -139,16 +141,16 @@ default_envs = esp32-s3-devkitc-1
 
 ### 2.1 Create Basic File Structure
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Create a new file with the following basic structure:
 
 ```cpp
 /*
- * TikiRemote - Phase 1: WiFi Test Firmware
+ * OpenRemote - Phase 1: WiFi Test Firmware
  * 
  * Purpose: Establish reliable WiFi connection with comprehensive logging
- * Project: TikiRemote (C:\Users\ian\projects\TikiRemote)
+ * Project: OpenRemote (C:\Users\ian\projects\OpenRemote)
  * 
  * This is a minimal test firmware to verify WiFi connectivity
  * before adding display and UI components.
@@ -191,8 +193,8 @@ void setup() {
     test_state.channel = 0;
     memset(test_state.bssid, 0, 6);
     
-    Serial.println("\n=== TikiRemote Phase 1: WiFi Test Firmware ===");
-    Serial.println("Project: TikiRemote");
+    Serial.println("\n=== OpenRemote Phase 1: WiFi Test Firmware ===");
+    Serial.println("Project: OpenRemote");
     Serial.println("Starting WiFi connection test...\n");
 }
 
@@ -202,12 +204,12 @@ void loop() {
 }
 ```
 
-**Action**: Create this file at `TikiRemote/src/main.cpp`
+**Action**: Create this file at `OpenRemote/src/main.cpp`
 
 **Verification**: 
-- File exists at `TikiRemote/src/main.cpp`
+- File exists at `OpenRemote/src/main.cpp`
 - File compiles without errors: `pio run -e esp32-s3-devkitc-1`
-- Serial output shows "=== TikiRemote Phase 1: WiFi Test Firmware ==="
+- Serial output shows "=== OpenRemote Phase 1: WiFi Test Firmware ==="
 
 ---
 
@@ -215,7 +217,7 @@ void loop() {
 
 ### 3.1 Implement Structured Logging
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Add these logging functions after the `test_state` struct definition:
 
@@ -244,7 +246,7 @@ void log_event_fmt(const char* event, const char* fmt, ...) {
 }
 ```
 
-**Action**: Add these functions to `TikiRemote/src/main.cpp` after the `test_state` struct.
+**Action**: Add these functions to `OpenRemote/src/main.cpp` after the `test_state` struct.
 
 **Verification**: 
 - Code compiles
@@ -256,7 +258,7 @@ void log_event_fmt(const char* event, const char* fmt, ...) {
 
 ### 4.1 Add WiFi Configuration Function
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Add this function before `setup()`:
 
@@ -275,19 +277,19 @@ void configureWiFi() {
     WiFi.setSleep(false);           // Disable power saving for stability
     WiFi.setAutoReconnect(false);   // CRITICAL: Manual reconnect control
     WiFi.setAutoConnect(false);     // CRITICAL: No auto-connect interference
-    WiFi.setHostname("TikiRemote-WiFi-Test");
+    WiFi.setHostname("OpenRemote-WiFi-Test");
     
     // Log configuration
     char config_msg[256];
     snprintf(config_msg, sizeof(config_msg), 
-        "CONFIG mode=STA sleep=OFF autoReconnect=OFF autoConnect=OFF hostname=TikiRemote-WiFi-Test");
+        "CONFIG mode=STA sleep=OFF autoReconnect=OFF autoConnect=OFF hostname=OpenRemote-WiFi-Test");
     log_event(config_msg);
     
     log_event("INIT_COMPLETE", "WiFi configured");
 }
 ```
 
-**Action**: Add this function to `TikiRemote/src/main.cpp`.
+**Action**: Add this function to `OpenRemote/src/main.cpp`.
 
 **Verification**: 
 - Code compiles
@@ -299,7 +301,7 @@ void configureWiFi() {
 
 ### 5.1 Add Network Scan Function
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Add this function after `configureWiFi()`:
 
@@ -368,7 +370,7 @@ bool scanNetworks() {
 }
 ```
 
-**Action**: Add this function to `TikiRemote/src/main.cpp`.
+**Action**: Add this function to `OpenRemote/src/main.cpp`.
 
 **Verification**: 
 - Code compiles
@@ -380,7 +382,7 @@ bool scanNetworks() {
 
 ### 6.1 Add Connection Attempt Function
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Add this function after `scanNetworks()`:
 
@@ -477,7 +479,7 @@ bool attemptConnection() {
 }
 ```
 
-**Action**: Add this function to `TikiRemote/src/main.cpp`.
+**Action**: Add this function to `OpenRemote/src/main.cpp`.
 
 **Verification**: 
 - Code compiles
@@ -489,7 +491,7 @@ bool attemptConnection() {
 
 ### 7.1 Add Event Handler
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Add this function before `setup()`:
 
@@ -554,7 +556,7 @@ void WiFiEvent(WiFiEvent_t event) {
 }
 ```
 
-**Action**: Add this function to `TikiRemote/src/main.cpp`.
+**Action**: Add this function to `OpenRemote/src/main.cpp`.
 
 **Verification**: 
 - Code compiles
@@ -566,7 +568,7 @@ void WiFiEvent(WiFiEvent_t event) {
 
 ### 8.1 Implement Full setup()
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Replace the `setup()` function with this complete version:
 
@@ -585,9 +587,9 @@ void setup() {
     test_state.channel = 0;
     memset(test_state.bssid, 0, 6);
     
-    Serial.println("\n=== TikiRemote Phase 1: WiFi Test Firmware ===");
-    Serial.println("Project: TikiRemote");
-    Serial.println("Location: C:\\Users\\ian\\projects\\TikiRemote");
+    Serial.println("\n=== OpenRemote Phase 1: WiFi Test Firmware ===");
+    Serial.println("Project: OpenRemote");
+    Serial.println("Location: C:\\Users\\ian\\projects\\OpenRemote");
     Serial.println("Starting WiFi connection test...\n");
     
     // Register WiFi event handler
@@ -622,7 +624,7 @@ void setup() {
 }
 ```
 
-**Action**: Replace the `setup()` function in `TikiRemote/src/main.cpp`.
+**Action**: Replace the `setup()` function in `OpenRemote/src/main.cpp`.
 
 **Verification**: 
 - Code compiles
@@ -634,7 +636,7 @@ void setup() {
 
 ### 9.1 Add Status Monitoring
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Replace the `loop()` function with this version:
 
@@ -692,7 +694,7 @@ void loop() {
 }
 ```
 
-**Action**: Replace the `loop()` function in `TikiRemote/src/main.cpp`.
+**Action**: Replace the `loop()` function in `OpenRemote/src/main.cpp`.
 
 **Verification**: 
 - Code compiles
@@ -704,9 +706,9 @@ void loop() {
 
 ### 10.1 Complete File Structure
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
-**Action**: Verify `TikiRemote/src/main.cpp` contains all these components in order:
+**Action**: Verify `OpenRemote/src/main.cpp` contains all these components in order:
 
 1. File header comment (project name, purpose, location)
 2. Includes (`#include <Arduino.h>`, `#include <WiFi.h>`)
@@ -735,7 +737,7 @@ void loop() {
 **Action**: Run these commands to ensure no processes are holding the COM port:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 taskkill /F /IM python.exe 2>$null
 taskkill /F /IM platformio.exe 2>$null
 Start-Sleep -Seconds 3
@@ -743,10 +745,10 @@ Start-Sleep -Seconds 3
 
 ### 11.2 Build Firmware
 
-**Action**: Build the firmware from the TikiRemote directory:
+**Action**: Build the firmware from the OpenRemote directory:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 pio run -e esp32-s3-devkitc-1
 ```
 
@@ -764,7 +766,7 @@ pio run -e esp32-s3-devkitc-1
 **Action**: Upload to ESP32:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 pio run -e esp32-s3-devkitc-1 -t upload
 ```
 
@@ -786,7 +788,7 @@ pio run -e esp32-s3-devkitc-1 -t upload
 **Action**: Start the serial monitor:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 Start-Sleep -Seconds 2
 pio device monitor -e esp32-s3-devkitc-1
 ```
@@ -794,13 +796,13 @@ pio device monitor -e esp32-s3-devkitc-1
 **Expected Output** (successful connection):
 
 ```
-=== TikiRemote Phase 1: WiFi Test Firmware ===
-Project: TikiRemote
-Location: C:\Users\ian\projects\TikiRemote
+=== OpenRemote Phase 1: WiFi Test Firmware ===
+Project: OpenRemote
+Location: C:\Users\ian\projects\OpenRemote
 Starting WiFi connection test...
 
 [WiFi][0000123] INIT_START Configuring WiFi...
-[WiFi][0000150] CONFIG mode=STA sleep=OFF autoReconnect=OFF autoConnect=OFF hostname=TikiRemote-WiFi-Test
+[WiFi][0000150] CONFIG mode=STA sleep=OFF autoReconnect=OFF autoConnect=OFF hostname=OpenRemote-WiFi-Test
 [WiFi][0000200] INIT_COMPLETE WiFi configured
 [WiFi][0000200] SCAN_START Scanning for networks...
 [WiFi][0003456] SCAN_DONE networks=3 duration=3256ms
@@ -907,7 +909,7 @@ MAC Address: XX:XX:XX:XX:XX:XX
 
 **Action**: Create a test results document:
 
-**File**: `TikiRemote/docs/phase1_test_results.md`
+**File**: `OpenRemote/docs/phase1_test_results.md`
 
 **Content**:
 - Test date and time
@@ -921,7 +923,7 @@ MAC Address: XX:XX:XX:XX:XX:XX
 
 ### 14.2 Code Review
 
-**Action**: Review the complete `TikiRemote/src/main.cpp` file:
+**Action**: Review the complete `OpenRemote/src/main.cpp` file:
 
 - [ ] Code is clean and well-commented
 - [ ] All functions are implemented
@@ -952,7 +954,7 @@ Before proceeding to Phase 2, verify:
 **Action**: Create a backup of the working Phase 1 code:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 Copy-Item src\main.cpp src\main.cpp.phase1_working
 ```
 
@@ -996,17 +998,17 @@ Once Phase 1 is complete and approved:
 
 ## Project File Summary
 
-**All files created in TikiRemote workspace:**
+**All files created in OpenRemote workspace:**
 
 | File | Purpose |
 |------|---------|
-| `TikiRemote/platformio.ini` | PlatformIO build configuration |
-| `TikiRemote/src/main.cpp` | Phase 1 WiFi test firmware |
-| `TikiRemote/include/README` | Placeholder for headers |
-| `TikiRemote/lib/README` | Placeholder for libraries |
-| `TikiRemote/test/README` | Placeholder for tests |
-| `TikiRemote/docs/plans/phase1_wifi_test.md` | This plan file |
-| `TikiRemote/docs/phase1_test_results.md` | Test results (created in Step 14) |
+| `OpenRemote/platformio.ini` | PlatformIO build configuration |
+| `OpenRemote/src/main.cpp` | Phase 1 WiFi test firmware |
+| `OpenRemote/include/README` | Placeholder for headers |
+| `OpenRemote/lib/README` | Placeholder for libraries |
+| `OpenRemote/test/README` | Placeholder for tests |
+| `OpenRemote/docs/plans/phase1_wifi_test.md` | This plan file |
+| `OpenRemote/docs/phase1_test_results.md` | Test results (created in Step 14) |
 
 **Reference files (in original project, not modified):**
 

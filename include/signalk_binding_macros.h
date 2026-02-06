@@ -1,5 +1,5 @@
 /*
- * SignalK Binding Macros
+ * OpenRemote SignalK Binding Macros
  *
  * Purpose:
  * - Reduce repetitive boilerplate when adding new EEZ widgets + SignalK bindings.
@@ -8,17 +8,24 @@
  * Usage (high-level):
  * - In src/user/widget_getters.cpp:
  *     DEFINE_EEZ_WIDGET_GETTER(ui_aws)
- * - In src/user/signalk_bindings.cpp:
- *     DEFINE_BINDING_CONSTANTS(wind_speed_apparent, "environment.wind.speedApparent", ui_aws)
- *     BINDING_ENTRY(wind_speed_apparent, ui_aws, convert_ms_to_knots, format_float1, unit_empty, false)
- * - In signalkBindingInit() (src/user/signalk_bindings.cpp):
- *     INIT_BINDING_WIRING_IF(wind_speed_apparent, aws_knots, wind_valid)
- * - In InstrumentData::reset() (src/signalk/signalk_client.cpp):
- *     RESET_BINDING_FIELD(aws_knots, wind_valid)
- *
- * Notes:
- * - These are preprocessor macros; expansion happens at compile time.
- * - InstrumentData struct fields remain manual (hybrid approach).
+ * 
+ * See docs/eez_widget_binding_guide.md for complete usage guide.
+ * 
+ * This file is part of OpenRemote.
+ * Copyright (C) 2026 Ian Bamsey
+ * 
+ * OpenRemote is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ * 
+ * OpenRemote is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public License
+ * along with OpenRemote. If not, see <https://www.gnu.org/licenses/>.
  */
 
 #ifndef SIGNALK_BINDING_MACROS_H

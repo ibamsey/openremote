@@ -1,5 +1,7 @@
 # Phase 5: SignalK WebSocket Client Integration
 
+> **Note:** This is a historical development plan document. The features described here have been implemented. TODO comments in this document are from the development history and do not represent current work items.
+
 ## Overview
 
 This phase integrates the SignalK WebSocket client to receive marine instrument data from the OpenPlotter server. SignalK is an open data format for marine electronics that provides real-time vessel data via WebSocket streams.
@@ -120,7 +122,7 @@ This is adapted from the reference implementation with our modular patterns:
 
 ```cpp
 /*
- * TikiRemote SignalK WebSocket Client
+ * OpenRemote SignalK WebSocket Client
  * 
  * Native ESP32 WebSocket client for SignalK marine data
  * Based on: CrowPanel reference implementation
@@ -293,7 +295,7 @@ Implement the SignalK client:
 
 ```cpp
 /*
- * TikiRemote SignalK Client Implementation
+ * OpenRemote SignalK Client Implementation
  * 
  * WebSocket client for SignalK marine data server
  */
@@ -575,7 +577,7 @@ void DisplayManager::updateInstrumentDisplay(const InstrumentData& data) {
 
 **Build:**
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 pio run -e esp32-s3-devkitc-1
 ```
 
@@ -592,7 +594,7 @@ pio device monitor -e esp32-s3-devkitc-1
 **Expected Output:**
 ```
 ========================================
-  TikiRemote - Marine Instrument Display
+  OpenRemote - Marine Instrument Display
   Phase 5: SignalK Integration
 ========================================
 

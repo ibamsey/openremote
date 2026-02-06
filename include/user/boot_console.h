@@ -1,11 +1,27 @@
 /*
- * BootConsole
+ * OpenRemote Boot Console
  *
  * Minimal, low-overhead startup "screen" rendered directly with GxEPD2 text.
  * Intended usage:
  * - Bring up display hardware only (DisplayManager::beginMinimal)
  * - Render a few status lines during WiFi scan/connect
  * - Avoid frequent refreshes during WiFi handshake (render only on key transitions)
+ * 
+ * This file is part of OpenRemote.
+ * Copyright (C) 2026 Ian Bamsey
+ * 
+ * OpenRemote is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ * 
+ * OpenRemote is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public License
+ * along with OpenRemote. If not, see <https://www.gnu.org/licenses/>.
  */
 
 #ifndef BOOT_CONSOLE_H

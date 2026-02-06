@@ -1,10 +1,12 @@
 # Phase 8: UI Polish and Status Indicators - Detailed Implementation Plan
 
+> **Note:** This is a historical development plan document. The features described here have been implemented. TODO comments in this document are from the development history and do not represent current work items.
+
 ## Overview
 
 **Goal**: Polish the marine instrument UI by adding status indicators for WiFi and SignalK connectivity, adding missing labels, and optimizing the display refresh behavior.
 
-**Project Location**: `C:\Users\ian\projects\TikiRemote`
+**Project Location**: `C:\Users\ian\projects\OpenRemote`
 
 **Builds On**: Phase 7 (Extended Instrument Display) - All instruments displaying correctly.
 
@@ -326,7 +328,7 @@ Start-Sleep -Seconds 2
 ### 6.2 Build Firmware
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 pio run -e esp32-s3-devkitc-1
 ```
 
@@ -361,7 +363,7 @@ pio device monitor -e esp32-s3-devkitc-1
 ### 7.1 Commit Changes
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 git add -A
 git commit -m "Phase 8: UI polish with WiFi/SignalK status indicators and optimized refresh"
 ```

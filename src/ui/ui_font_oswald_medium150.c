@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 150 px
  * Bpp: 4
- * Opts: --bpp 4 --size 150 --no-compress --font ..\..\TikiRemote\src\user\Oswald-Medium.ttf --symbols 0123456789.: --range 32-127 --format lvgl
+ * Opts: --bpp 4 --size 150 --no-compress --font ..\..\OpenRemote\src\user\Oswald-Medium.ttf --symbols 0123456789.: --range 32-127 --format lvgl
  ******************************************************************************/
 
 #ifdef __has_include

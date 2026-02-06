@@ -7,7 +7,7 @@
 
 ## Context
 
-The TikiRemote project receives marine instrument data via SignalK WebSocket from OpenPlotter. Currently, routing SignalK paths to UI widgets requires:
+The OpenRemote project receives marine instrument data via SignalK WebSocket from OpenPlotter. Currently, routing SignalK paths to UI widgets requires:
 
 1. **Manual if/else chains** in `instrumentDataHandleSignalK()` - one block per path
 2. **Manual subscriptions** - explicit `addSubscription()` calls for each path
@@ -299,7 +299,7 @@ This pattern should be used for **any** UI updates triggered by callbacks runnin
 
 ### Build Test
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 pio run -e esp32-s3-devkitc-1
 ```
 

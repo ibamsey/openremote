@@ -1,6 +1,6 @@
-# Agent Guidelines for TikiRemote
+# Agent Guidelines for OpenRemote
 
-This document provides guidance for AI assistants and agents working on the TikiRemote project.
+This document provides guidance for AI assistants and agents working on the OpenRemote project.
 
 ---
 
@@ -139,19 +139,96 @@ See [WiFi Client Guide](docs/wifi_client_guide.md) for details.
 
 ---
 
+## Debugging: Serial Monitor
+
+Use PlatformIO to build, upload firmware, and open a serial monitor in one step:
+
+```bash
+cd OpenRemote
+pio run -e esp32-s3-devkitc-1 -t upload -t monitor
+```
+
+To monitor only (no upload):
+
+```bash
+pio device monitor -b 115200
+```
+
+### Key serial events
+
+| Log Pattern | Meaning |
+|-------------|---------|
+| `CONNECT_SUCCESS duration=XXXms` | Healthy WiFi connection (expect ~1000ms) |
+| `EVENT=STA_DISCONNECTED reason=2 (AUTH_EXPIRE)` | Stale AP association — see Known Issues below |
+| `EVENT=STA_DISCONNECTED` (repeated, no AUTH_EXPIRE) | Main loop blocking WiFi task |
+| `RECONNECT_ATTEMPT` / `RECONNECT_BACKOFF` | Reconnection in progress (expected) |
+| `GATEWAY_UNREACHABLE` | Zombie WiFi — connected but can't reach AP |
+| `RECONNECT_EXHAUSTED` | Max retries hit, rescanning networks |
+
+---
+
+## Debugging: SSH to OpenPlotter
+
+The Raspberry Pi (OpenPlotter) runs the AP on a USB WiFi adapter (`wlan1`). It is also connected to the home network via built-in WiFi (`wlan0`).
+
+**Use `openplotter.local` (mDNS) for SSH — do NOT hardcode IPs, they change.**
+
+| Dev machine on | SSH command |
+|----------------|-------------|
+| Home network | `ssh pi@openplotter.local` |
+| `OpenPlotter` hotspot | `ssh pi@10.42.0.1` |
+
+### Useful AP diagnostic commands (run on Pi via SSH)
+
+```bash
+# Check which interface runs the AP
+nmcli device status
+
+# Verify AP channel and band
+sudo iw dev wlan1 info
+
+# List connected stations (ESP32 MAC: D8:3B:DA:42:7D:64)
+sudo wpa_cli -i wlan1 all_sta
+
+# Clear stale ESP32 association (fixes AUTH_EXPIRE after reboot)
+sudo wpa_cli -i wlan1 deauthenticate D8:3B:DA:42:7D:64
+```
+
+---
+
+## Known Issues
+
+### AUTH_EXPIRE after ESP32 reboot
+
+When the ESP32 reboots (firmware upload, power cycle), it doesn't send a deauthentication frame. The AP holds the stale association for up to 300 seconds (`ap_max_inactivity` default). During this window, reconnection attempts may fail with `AUTH_EXPIRE`.
+
+**This is not a code bug.** The ESP32's reconnection backoff will retry and succeed once the AP clears the stale entry. During development, clear it immediately from the Pi:
+
+```bash
+ssh -T -o StrictHostKeyChecking=no pi@openplotter.local "sudo wpa_cli -i wlan1 deauthenticate D8:3B:DA:42:7D:64"
+```
+
+---
+
 ## Project Structure
 
 - `instrument.eez-project` - EEZ Studio project file (open with EEZ Studio)
 - `src/ui/` - EEZ-generated code (DO NOT EDIT)
 - `src/user/` - Custom code (SAFE TO EDIT)
-- `include/` - Custom headers
+- `include/` - Custom headers (including `config.h` for WiFi/SignalK settings)
+- `src/wifi/` - WiFi manager (connection, reconnection, metrics)
+- `src/signalk/` - SignalK WebSocket client
 - `docs/` - Documentation
+- `openplotter/` - Raspberry Pi helper scripts (AP config, driver install)
 
 ---
 
 ## Related Documentation
 
-- [Widget Binding Guide](docs/eez_widget_binding_guide.md) - Primary guide for adding SignalK widgets
-- [Widget Quick Checklist](docs/eez_widget_quick_checklist.md)
-- [WiFi Client Guide](docs/wifi_client_guide.md)
+- [WiFi Client Guide](docs/wifi_client_guide.md) - WiFi configuration, connection strategy, troubleshooting
+- [ADR-001: WiFi Connection Strategy](docs/adr/001-wifi-connection-strategy.md) - Design decisions
+- [RTL8811AU Driver Guide](docs/rtl8811au_driver_guide.md) - USB WiFi adapter driver for Pi
+- [OpenPlotter Scripts](openplotter/README.md) - AP configuration and driver scripts
+- [Widget Binding Guide](docs/eez_widget_binding_guide.md) - Adding SignalK widgets
 - [ADR-002: SignalK Metadata Binding](docs/adr/002-signalk-metadata-binding.md)
+- [ADR-003: GPIO Button Handling](docs/adr/003-gpio-interrupt-button-handling.md)

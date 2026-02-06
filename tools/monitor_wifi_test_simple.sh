@@ -14,7 +14,7 @@ echo ""
 # Check if running on Pi
 if [ ! -f /home/pi/wifi_debug.sh ]; then
     echo "This script should be run on the Raspberry Pi"
-    echo "For local monitoring, use: ssh pi@10.0.2.86 '/home/pi/wifi_debug.sh'"
+    echo "For local monitoring, use: ssh pi@10.42.0.1 '/home/pi/wifi_debug.sh'"
     exit 1
 fi
 

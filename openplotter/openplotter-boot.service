@@ -1,6 +1,6 @@
 [Unit]
 Description=OpenPlotter WiFi Boot Configuration
-Documentation=https://github.com/your-repo/TikiRemote
+Documentation=https://github.com/ibamsey/openremote
 After=NetworkManager.service
 Wants=NetworkManager.service
 

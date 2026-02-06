@@ -6,7 +6,7 @@
 
 ## Overview
 
-This guide walks through the complete process of adding a new widget in EEZ Studio that displays a SignalK variable from OpenPlotter. The TikiRemote project uses a metadata-driven binding system that automatically routes SignalK data to UI widgets.
+This guide walks through the complete process of adding a new widget in EEZ Studio that displays a SignalK variable from OpenPlotter. The OpenRemote project uses a metadata-driven binding system that automatically routes SignalK data to UI widgets.
 
 **Note on Code Changes:** ADR-002 mentions "~10 lines (1 metadata entry)" as an improvement over the old approach. In practice, adding a new widget requires **~20-25 lines of code** across multiple files:
 - Widget getter: ~3 lines

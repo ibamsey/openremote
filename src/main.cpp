@@ -1,13 +1,32 @@
 /*
- * TikiRemote - Marine Instrument Display
- * 
- * Phase 7: Extended Instrument Display
+ * OpenRemote Main Application
  * 
  * Main entry point with modular architecture.
- * - WiFi is handled by WiFiManager module.
- * - Display is handled by DisplayManager module.
- * - SignalK is handled by SignalKClient module.
- * - Instrument data display is handled by InstrumentData module.
+ * 
+ * Coordinates initialization and main loop for:
+ * - WiFi connection management (WiFiManager)
+ * - E-paper display and LVGL (DisplayManager)
+ * - SignalK WebSocket client (SignalKClient)
+ * - Instrument data processing and UI updates (InstrumentData)
+ * - Button handling and sleep management
+ * 
+ * See docs/overview.md for architecture overview.
+ * 
+ * This file is part of OpenRemote.
+ * Copyright (C) 2026 Ian Bamsey
+ * 
+ * OpenRemote is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ * 
+ * OpenRemote is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public License
+ * along with OpenRemote. If not, see <https://www.gnu.org/licenses/>.
  */
 
 #include <Arduino.h>
@@ -338,7 +357,7 @@ void setup() {
     boot_time = millis();
     
     Serial.println("\n========================================");
-    Serial.println("  TikiRemote - Marine Instrument Display");
+    Serial.println("  OpenRemote - Marine Instrument Display");
     Serial.println("  Phase 7: Extended Instrument Display");
     Serial.println("========================================\n");
     
@@ -356,7 +375,7 @@ void setup() {
     Serial.println("[INIT] Starting WiFi manager...");
     wifiManager.setConnectionCallback(onWiFiStateChange);
     wifiManager.setProgressCallback(onWiFiProgress);
-    bootConsole.showHeader("TikiRemote");
+    bootConsole.showHeader("OpenRemote");
     bootConsole.setStatus("WiFi: starting...", false);
     bootConsole.logLine("Booting...", false);
     wifiManager.begin();

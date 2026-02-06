@@ -9,16 +9,16 @@ Write-Host ""
 
 # Check if Pi is reachable
 Write-Host "Checking OpenPlotter connectivity..." -ForegroundColor Yellow
-$piTest = Test-Connection -ComputerName 10.0.2.86 -Count 1 -Quiet -ErrorAction SilentlyContinue
+$piTest = Test-Connection -ComputerName 10.42.0.1 -Count 1 -Quiet -ErrorAction SilentlyContinue
 if (-not $piTest) {
-    Write-Host "WARNING: Cannot reach OpenPlotter at 10.0.2.86" -ForegroundColor Red
+    Write-Host "WARNING: Cannot reach OpenPlotter at 10.42.0.1" -ForegroundColor Red
     Write-Host "Please ensure you're connected to the OpenPlotter network" -ForegroundColor Yellow
     Write-Host ""
 }
 
 # Display current AP status
 Write-Host "=== Current OpenPlotter AP Status ===" -ForegroundColor Green
-ssh pi@10.0.2.86 "nmcli device status | grep -E 'wlan0|wlan1'; echo ''; nmcli connection show 'OpenPlotter-Hotspot' | grep -E 'interface-name|ssid|channel|mode'"
+ssh pi@10.42.0.1 "nmcli device status | grep -E 'wlan0|wlan1'; echo ''; nmcli connection show 'OpenPlotter-Hotspot' | grep -E 'interface-name|ssid|channel|mode'"
 Write-Host ""
 
 # Start ESP32 serial monitor in background
@@ -26,7 +26,7 @@ Write-Host "=== Starting ESP32 Serial Monitor ===" -ForegroundColor Green
 Write-Host "Serial monitor will run in a separate window..." -ForegroundColor Yellow
 Write-Host ""
 
-$serialMonitor = Start-Process -FilePath "pio" -ArgumentList "device", "monitor", "-e", "esp32-s3-devkitc-1", "--filter=direct", "--baud=115200" -WorkingDirectory "C:\Users\ian\projects\TikiRemote" -PassThru -WindowStyle Normal
+$serialMonitor = Start-Process -FilePath "pio" -ArgumentList "device", "monitor", "-e", "esp32-s3-devkitc-1", "--filter=direct", "--baud=115200" -WorkingDirectory "C:\Users\ian\projects\OpenRemote" -PassThru -WindowStyle Normal
 
 Write-Host "ESP32 Serial Monitor PID: $($serialMonitor.Id)" -ForegroundColor Cyan
 Write-Host ""
@@ -46,7 +46,7 @@ function Show-LogEntry {
 
 try {
     # Monitor logs via SSH
-    ssh pi@10.0.2.86 @"
+    ssh pi@10.42.0.1 @"
         echo "=== NetworkManager Logs ==="
         journalctl -u NetworkManager -f --no-pager -n 0 | while read line; do
             echo "[NM] \$line"

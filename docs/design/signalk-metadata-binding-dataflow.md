@@ -6,7 +6,7 @@
 
 ## Overview
 
-This document describes the data flow through the TikiRemote SignalK metadata binding system, from OpenPlotter SignalK server to LVGL UI widget updates. The system uses a two-thread architecture with mutex-protected shared data.
+This document describes the data flow through the OpenRemote SignalK metadata binding system, from OpenPlotter SignalK server to LVGL UI widget updates. The system uses a two-thread architecture with mutex-protected shared data.
 
 ---
 
@@ -410,7 +410,7 @@ if (widget != nullptr) {
 ## File Structure
 
 ```
-TikiRemote/
+OpenRemote/
 ├── include/
 │   ├── signalk_binding.h        # Metadata structures
 │   ├── signalk_client.h         # SignalK client API

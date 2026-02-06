@@ -1,10 +1,12 @@
 # Phase 6: Marine Instrument UI - Detailed Implementation Plan
 
+> **Note:** This is a historical development plan document. The features described here have been implemented. TODO comments in this document are from the development history and do not represent current work items.
+
 ## Overview
 
 **Goal**: Implement a marine instrument display UI using LVGL, showing real-time SignalK data (wind speed/angle, SOG, COG, depth) on the 5.79" e-paper display.
 
-**Project Location**: `C:\Users\ian\projects\TikiRemote`
+**Project Location**: `C:\Users\ian\projects\OpenRemote`
 
 **Builds On**: Phase 5 (SignalK Integration) - WiFi connectivity, display manager, and SignalK WebSocket client are all working.
 
@@ -41,10 +43,10 @@
 
 ### 1.1 Create UI Directory Structure
 
-**Action**: Ensure the UI directories exist in TikiRemote:
+**Action**: Ensure the UI directories exist in OpenRemote:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 New-Item -ItemType Directory -Path src\ui -Force
 New-Item -ItemType Directory -Path src\user -Force
 ```
@@ -55,10 +57,10 @@ New-Item -ItemType Directory -Path src\user -Force
 
 ```powershell
 # Copy UI files
-Copy-Item "C:\Users\ian\projects\crowPanelWeather\5.79-inch-E-ink-dashboard-with-LVGL-9\src\ui\*" -Destination "C:\Users\ian\projects\TikiRemote\src\ui\" -Recurse
+Copy-Item "C:\Users\ian\projects\crowPanelWeather\5.79-inch-E-ink-dashboard-with-LVGL-9\src\ui\*" -Destination "C:\Users\ian\projects\OpenRemote\src\ui\" -Recurse
 
 # Copy user extensions
-Copy-Item "C:\Users\ian\projects\crowPanelWeather\5.79-inch-E-ink-dashboard-with-LVGL-9\src\user\*" -Destination "C:\Users\ian\projects\TikiRemote\src\user\" -Recurse
+Copy-Item "C:\Users\ian\projects\crowPanelWeather\5.79-inch-E-ink-dashboard-with-LVGL-9\src\user\*" -Destination "C:\Users\ian\projects\OpenRemote\src\user\" -Recurse
 ```
 
 **Files Copied**:
@@ -82,7 +84,7 @@ Copy-Item "C:\Users\ian\projects\crowPanelWeather\5.79-inch-E-ink-dashboard-with
 
 ### 2.1 Add UI Source Filters
 
-**File**: `TikiRemote/platformio.ini`
+**File**: `OpenRemote/platformio.ini`
 
 **Action**: Update `build_src_filter` to include the UI directories:
 
@@ -100,7 +102,7 @@ build_src_filter = +<*> +<wifi/> +<display/> +<signalk/> +<ui/> +<user/>
 
 ### 3.1 Update `display_manager.h`
 
-**File**: `TikiRemote/include/display_manager.h`
+**File**: `OpenRemote/include/display_manager.h`
 
 **Action**: Add method to wait for initial display flush and remove test screen code:
 
@@ -115,7 +117,7 @@ bool _initial_flush_complete;
 
 ### 3.2 Update `display_manager.cpp`
 
-**File**: `TikiRemote/src/display/display_manager.cpp`
+**File**: `OpenRemote/src/display/display_manager.cpp`
 
 **Action**: 
 1. Include the EEZ UI header
@@ -172,7 +174,7 @@ if (area->x1 + (area->x2 - area->x1 + 1) == DISPLAY_WIDTH &&
 
 ### 4.1 Create `include/instrument_data.h`
 
-**File**: `TikiRemote/include/instrument_data.h`
+**File**: `OpenRemote/include/instrument_data.h`
 
 **Action**: Create a header for instrument data storage and UI update functions:
 
@@ -220,7 +222,7 @@ bool instrumentDataIsValid(unsigned long stale_threshold_ms = 30000);
 
 ### 4.2 Create `src/instrument_data.cpp`
 
-**File**: `TikiRemote/src/instrument_data.cpp`
+**File**: `OpenRemote/src/instrument_data.cpp`
 
 **Action**: Create implementation that:
 - Stores SignalK data in thread-safe manner
@@ -410,7 +412,7 @@ bool instrumentDataIsValid(unsigned long stale_threshold_ms) {
 
 ### 5.1 Update `main.cpp`
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Integrate instrument data handler:
 
@@ -465,7 +467,7 @@ if (display_initialized && signalk_initialized && now - last_ui_update >= 500) {
 
 ### 6.1 Update `screen_extensions.c` for LVGL 9 API
 
-**File**: `TikiRemote/src/user/screen_extensions.c`
+**File**: `OpenRemote/src/user/screen_extensions.c`
 
 **Action**: Ensure LVGL 9 API compatibility. The original code uses `lv_scale_set_section_style_main()` which may have changed. Review and update:
 
@@ -498,7 +500,7 @@ Start-Sleep -Seconds 2
 ### 7.2 Build Firmware
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 pio run -e esp32-s3-devkitc-1
 ```
 
@@ -522,7 +524,7 @@ pio device monitor -e esp32-s3-devkitc-1
 **Expected Serial Output**:
 ```
 ========================================
-  TikiRemote - Marine Instrument Display
+  OpenRemote - Marine Instrument Display
   Phase 6: Marine UI
 ========================================
 
@@ -561,7 +563,7 @@ pio device monitor -e esp32-s3-devkitc-1
 ### 8.1 Commit Changes
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 git add -A
 git commit -m "Phase 6: Marine Instrument UI with SignalK data binding"
 ```
@@ -582,7 +584,7 @@ git tag -a v0.6.0 -m "Release v0.6.0: Marine Instrument UI"
 
 Phase 6 is complete when:
 
-1. ✓ EEZ UI files copied to TikiRemote project
+1. ✓ EEZ UI files copied to OpenRemote project
 2. ✓ platformio.ini includes ui/ and user/ source directories
 3. ✓ DisplayManager uses ui_init() instead of test screen
 4. ✓ InstrumentData module handles SignalK data and UI updates

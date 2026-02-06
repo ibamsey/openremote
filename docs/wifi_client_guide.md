@@ -165,7 +165,7 @@ WiFi.mode(WIFI_STA);                      // Station mode only
 WiFi.setSleep(false);                     // Disable power saving (critical!)
 WiFi.setAutoReconnect(false);             // Manual reconnection handling
 WiFi.setAutoConnect(false);               // Manual connection control
-WiFi.setHostname(WIFI_HOSTNAME);          // mDNS hostname ("TikiRemote")
+WiFi.setHostname(WIFI_HOSTNAME);          // mDNS hostname ("OpenRemote")
 ```
 
 ---
@@ -489,7 +489,7 @@ ssh -T -o StrictHostKeyChecking=no pi@10.42.0.1 "sudo wpa_cli -i wlan1 deauthent
                     │                                     │
 ┌─────────────────┐ │  WiFi 2.4 GHz (wlan1)  ┌──────────────────┐
 │   ESP32-S3      │◄┼──────────────────────►│   Raspberry Pi   │
-│  TikiRemote     │ │                        │   OpenPlotter    │
+│  OpenRemote     │ │                        │   OpenPlotter    │
 │  (10.42.0.240)  │ │                        │   wlan1: AP      │
 └─────────────────┘ │                        │   (10.42.0.1)    │
         │           │                        │                  │
@@ -537,7 +537,7 @@ ssh pi@10.42.0.1
 Use PlatformIO to build, upload, and monitor serial output in one command:
 
 ```bash
-cd TikiRemote
+cd openremote
 pio run -e esp32-s3-devkitc-1 -t upload -t monitor
 ```
 

@@ -1,6 +1,6 @@
 # DateTime Display Troubleshooting Guide
 
-This document explains how datetime is handled in TikiRemote and how to troubleshoot issues where the time display freezes while other UI elements continue updating.
+This document explains how datetime is handled in OpenRemote and how to troubleshoot issues where the time display freezes while other UI elements continue updating.
 
 ## Overview
 

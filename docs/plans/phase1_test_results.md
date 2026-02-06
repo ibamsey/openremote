@@ -1,8 +1,8 @@
 # Phase 1: WiFi Test Results
 
 **Date:** 2026-01-20  
-**Project:** TikiRemote  
-**Location:** C:\Users\ian\projects\TikiRemote  
+**Project:** OpenRemote  
+**Location:** C:\Users\ian\projects\OpenRemote  
 **Device:** ESP32-S3-DevKitC-1 (CrowPanel 5.79" E-ink)  
 **Firmware:** Phase 1 WiFi Test Firmware
 
@@ -45,9 +45,9 @@ WiFi connectivity is working correctly. The ESP32 successfully connected to the 
 ## Serial Output (Captured)
 
 ```
-=== TikiRemote Phase 1: WiFi Test Firmware ===
-Project: TikiRemote
-Location: C:\Users\ian\projects\TikiRemote
+=== OpenRemote Phase 1: WiFi Test Firmware ===
+Project: OpenRemote
+Location: C:\Users\ian\projects\OpenRemote
 Starting WiFi connection test...
 
 [WiFi][00011078] EVENT=GOT_IP ip=10.42.0.240 gateway=10.42.0.1 mask=255.255.255.0
@@ -110,13 +110,13 @@ WiFi.begin(SSID_NAME, SSID_PASSWORD);
 
 | File | Purpose |
 |------|---------|
-| `TikiRemote/platformio.ini` | PlatformIO build configuration |
-| `TikiRemote/src/main.cpp` | Phase 1 WiFi test firmware |
-| `TikiRemote/include/README` | Placeholder for headers |
-| `TikiRemote/lib/README` | Placeholder for libraries |
-| `TikiRemote/test/README` | Placeholder for tests |
-| `TikiRemote/docs/plans/phase1_wifi_test.md` | Phase 1 implementation plan |
-| `TikiRemote/docs/phase1_test_results.md` | This file |
+| `OpenRemote/platformio.ini` | PlatformIO build configuration |
+| `OpenRemote/src/main.cpp` | Phase 1 WiFi test firmware |
+| `OpenRemote/include/README` | Placeholder for headers |
+| `OpenRemote/lib/README` | Placeholder for libraries |
+| `OpenRemote/test/README` | Placeholder for tests |
+| `OpenRemote/docs/plans/phase1_wifi_test.md` | Phase 1 implementation plan |
+| `OpenRemote/docs/phase1_test_results.md` | This file |
 
 ---
 

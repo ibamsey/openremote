@@ -7,7 +7,7 @@
 
 ## Context
 
-The TikiRemote uses three physical buttons (UP, DOWN, ENTER) on GPIO 4, 5, and 6 for navigation and deep sleep control. The original implementation used polling in the main loop:
+The OpenRemote uses three physical buttons (UP, DOWN, ENTER) on GPIO 4, 5, and 6 for navigation and deep sleep control. The original implementation used polling in the main loop:
 
 1. **Polling latency** - `buttonHandlerLoop()` runs in the main `loop()`, which is delayed by:
    - E-Paper display refresh (slow, blocking SPI operations)

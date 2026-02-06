@@ -30,3 +30,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Design software lock files
+*.afdesign~lock~

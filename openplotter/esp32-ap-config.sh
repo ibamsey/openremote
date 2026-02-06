@@ -52,6 +52,8 @@ nmcli connection modify OpenPlotter-Hotspot 802-11-wireless-security.pairwise cc
 nmcli connection modify OpenPlotter-Hotspot 802-11-wireless-security.group ccmp
 nmcli connection modify OpenPlotter-Hotspot 802-11-wireless-security.auth-alg open
 nmcli connection modify OpenPlotter-Hotspot 802-11-wireless-security.pmf 0
+# Default password "12345678" - CHANGE THIS in your configuration for production use
+# This is an example/default password for development purposes only
 nmcli connection modify OpenPlotter-Hotspot 802-11-wireless-security.psk "12345678"
 
 # IP settings (NAT sharing)
@@ -82,7 +84,7 @@ iwconfig wlan1 2>/dev/null || echo "iwconfig not available"
 echo ""
 echo "Configuration Summary:"
 echo "- SSID: OpenPlotter"
-echo "- Password: 12345678"
+echo "- Password: 12345678 (default - CHANGE for production use)"
 echo "- Security: WPA2-PSK (RSN) with CCMP only"
 echo "- Band: 2.4GHz"
 echo "- Channel: 1 (configured)"

@@ -1,17 +1,17 @@
 # OpenPlotter helper scripts (ESP32 WiFi compatibility)
 
-These scripts are **not part of the standard OpenPlotter distribution**. They were added to support the ESP32 client requirements for this project (TikiRemote), and to make future OpenPlotter installs reproducible.
+These scripts are **not part of the standard OpenPlotter distribution**. They were added to support the ESP32 client requirements for this project (OpenRemote), and to make future OpenPlotter installs reproducible.
 
 ## Callout: required for new / rebuilt OpenPlotter installs
 
 If you reinstall OpenPlotter, replace the SD card, or recreate the hotspot, you must **copy these scripts onto the Pi** and run the config script again. OpenPlotter’s built-in hotspot helper does **not** set a WiFi channel, which can reintroduce ESP32 connection failures.
 
-Quick setup:
+Quick setup (connect your dev machine to the `OpenPlotter` hotspot first):
 
 ```bash
-scp openplotter/*.sh pi@10.0.2.86:/home/pi/
-ssh pi@10.0.2.86 "chmod +x /home/pi/*.sh"
-ssh pi@10.0.2.86 "sudo /home/pi/esp32-ap-config.sh"
+scp openplotter/*.sh pi@10.42.0.1:/home/pi/
+ssh pi@10.42.0.1 "chmod +x /home/pi/*.sh"
+ssh pi@10.42.0.1 "sudo /home/pi/esp32-ap-config.sh"
 ```
 
 ## What problem these scripts solve
@@ -73,25 +73,29 @@ The TP-Link AC600 uses the RTL8811AU chipset, which requires a driver to be inst
 
 **Installation:**
 
+> **Note:** Driver installation happens before the USB adapter runs the AP, so the
+> hotspot at `10.42.0.1` is not available yet. SSH to the Pi using whatever network
+> you share (e.g. `10.42.0.1` if the hotspot is already up, or the Pi's LAN IP).
+
 ```bash
-# Copy scripts to Pi
-scp openplotter/rtl8811au-*.sh pi@10.0.2.86:/home/pi/
-ssh pi@10.0.2.86 "chmod +x /home/pi/rtl8811au-*.sh"
+# Copy scripts to Pi (substitute PI_IP with the Pi's current IP)
+scp openplotter/rtl8811au-*.sh pi@<PI_IP>:/home/pi/
+ssh pi@<PI_IP> "chmod +x /home/pi/rtl8811au-*.sh"
 
 # Run installation (preserves SSH on wlan0, which will be used for STA mode)
-ssh pi@10.0.2.86 "sudo /home/pi/rtl8811au-install.sh"
+ssh pi@<PI_IP> "sudo /home/pi/rtl8811au-install.sh"
 ```
 
 **Verification:**
 
 ```bash
-ssh pi@10.0.2.86 "/home/pi/rtl8811au-verify.sh"
+ssh pi@<PI_IP> "/home/pi/rtl8811au-verify.sh"
 ```
 
 **Rollback (if needed):**
 
 ```bash
-ssh pi@10.0.2.86 "sudo /home/pi/rtl8811au-rollback.sh"
+ssh pi@<PI_IP> "sudo /home/pi/rtl8811au-rollback.sh"
 ```
 
 **After installation:**
@@ -121,12 +125,12 @@ ssh pi@10.0.2.86 "sudo /home/pi/rtl8811au-rollback.sh"
 
 ## Deploying to a new OpenPlotter install
 
-From your dev machine (replace IP/username as needed):
+From your dev machine (connect to the `OpenPlotter` hotspot, or use the Pi's LAN IP):
 
 ```bash
-scp openplotter/*.sh pi@10.0.2.86:/home/pi/
-ssh pi@10.0.2.86 "chmod +x /home/pi/*.sh"
-ssh pi@10.0.2.86 "sudo /home/pi/esp32-ap-config.sh"
+scp openplotter/*.sh pi@10.42.0.1:/home/pi/
+ssh pi@10.42.0.1 "chmod +x /home/pi/*.sh"
+ssh pi@10.42.0.1 "sudo /home/pi/esp32-ap-config.sh"
 ```
 
 ## Verifying the AP is configured correctly
@@ -147,11 +151,18 @@ You should see:
 
 ## SSH access (debugging)
 
-From your laptop, connect to the `OpenPlotter` WiFi network, then:
+The Pi's hotspot IP is always `10.42.0.1`. Use this for all SSH access:
 
 ```bash
 ssh pi@10.42.0.1
 ```
+
+If your dev machine is on a shared LAN (not the hotspot), you can also use the Pi's LAN IP or `openplotter.local` (mDNS, dev convenience only — not available in production).
+
+| Dev machine connected to | SSH command | Notes |
+|--------------------------|-------------|-------|
+| `OpenPlotter` hotspot | `ssh pi@10.42.0.1` | **Primary — always works** |
+| Shared LAN (dev only) | `ssh pi@openplotter.local` | mDNS — requires avahi on LAN |
 
 ## Boot Configuration
 

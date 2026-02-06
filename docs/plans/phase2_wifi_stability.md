@@ -1,12 +1,14 @@
 # Phase 2: WiFi Stability & Reconnection Tests - Detailed Implementation Plan
 
+> **Note:** This is a historical development plan document. The features described here have been implemented. TODO comments in this document are from the development history and do not represent current work items.
+
 ## Overview
 
 **Goal**: Enhance the WiFi firmware with comprehensive connection metrics, robust reconnection logic, and stress testing capabilities to ensure reliable WiFi connectivity before adding display components.
 
-**Project Location**: `C:\Users\ian\projects\TikiRemote`
+**Project Location**: `C:\Users\ian\projects\OpenRemote`
 
-**Builds On**: Phase 1 (`TikiRemote/src/main.cpp`) - Basic WiFi connection test
+**Builds On**: Phase 1 (`OpenRemote/src/main.cpp`) - Basic WiFi connection test
 
 **Success Criteria**:
 - Reconnects automatically after simulated disconnect
@@ -25,7 +27,7 @@
 ### Phase 1 Completion
 - WiFi connects successfully (verified)
 - Basic logging working (verified)
-- `TikiRemote/src/main.cpp` contains Phase 1 code
+- `OpenRemote/src/main.cpp` contains Phase 1 code
 
 ### Hardware
 - ESP32-S3-DevKitC-1 connected via USB
@@ -45,7 +47,7 @@
 **Action**: Create a backup of the working Phase 1 code before modifications:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 Copy-Item src\main.cpp src\main.cpp.phase1_backup
 ```
 
@@ -58,7 +60,7 @@ Copy-Item src\main.cpp src\main.cpp.phase1_backup
 
 ### 2.1 Define Metrics Structure
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Add this structure after the configuration constants (around line 25):
 
@@ -200,7 +202,7 @@ struct ConnectionMetrics {
 
 ### 3.1 Add Test Mode Constants
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Add these constants after the existing configuration constants:
 
@@ -231,7 +233,7 @@ struct ConnectionMetrics {
 
 ### 4.1 Implement Metrics Print Function
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Add this function after the logging helper functions:
 
@@ -293,7 +295,7 @@ void logMetricsSummary() {
 
 ### 5.1 Enhance Event Handler with Metrics
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Replace the `WiFiEvent` function with this enhanced version:
 
@@ -379,7 +381,7 @@ void WiFiEvent(WiFiEvent_t event) {
 
 ### 6.1 Modify attemptConnection()
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Replace the `attemptConnection` function with this version that records metrics:
 
@@ -507,7 +509,7 @@ bool attemptConnection(bool is_reconnect = false) {
 
 ### 7.1 Implement Reconnection Logic
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Add this function after `attemptConnection()`:
 
@@ -629,7 +631,7 @@ void handleReconnection() {
 
 ### 8.1 Implement Stress Test
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Add this function after the reconnection state machine:
 
@@ -721,7 +723,7 @@ void runStressTest() {
 
 ### 9.1 Modify setup() for Phase 2
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Replace the `setup()` function with this version:
 
@@ -750,9 +752,9 @@ void setup() {
     // Initialize reconnection state
     resetReconnectState();
     
-    Serial.println("\n=== TikiRemote Phase 2: WiFi Stability Test ===");
-    Serial.println("Project: TikiRemote");
-    Serial.println("Location: C:\\Users\\ian\\projects\\TikiRemote");
+    Serial.println("\n=== OpenRemote Phase 2: WiFi Stability Test ===");
+    Serial.println("Project: OpenRemote");
+    Serial.println("Location: C:\\Users\\ian\\projects\\OpenRemote");
     Serial.printf("Stress Test Mode: %s\n", STRESS_TEST_MODE ? "ENABLED" : "DISABLED");
     Serial.printf("Free Heap: %d bytes\n", ESP.getFreeHeap());
     Serial.println("Starting WiFi stability test...\n");
@@ -811,7 +813,7 @@ void setup() {
 
 ### 10.1 Modify loop() for Phase 2
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Replace the `loop()` function with this version:
 
@@ -895,7 +897,7 @@ void loop() {
 
 ### 11.1 Complete File Structure
 
-**File**: `TikiRemote/src/main.cpp`
+**File**: `OpenRemote/src/main.cpp`
 
 **Action**: Verify the complete file contains all components in this order:
 
@@ -922,10 +924,10 @@ void loop() {
 
 ```cpp
 /*
- * TikiRemote - Phase 2: WiFi Stability & Reconnection Test
+ * OpenRemote - Phase 2: WiFi Stability & Reconnection Test
  * 
  * Purpose: Test WiFi stability with reconnection logic and metrics
- * Project: TikiRemote (C:\Users\ian\projects\TikiRemote)
+ * Project: OpenRemote (C:\Users\ian\projects\OpenRemote)
  * 
  * Features:
  * - Connection metrics tracking (success rate, timing, RSSI)
@@ -950,7 +952,7 @@ void loop() {
 **Action**: Run these commands:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 taskkill /F /IM python.exe 2>$null
 Start-Sleep -Seconds 3
 ```
@@ -960,7 +962,7 @@ Start-Sleep -Seconds 3
 **Action**: Build the firmware:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 pio run -e esp32-s3-devkitc-1
 ```
 
@@ -977,7 +979,7 @@ pio run -e esp32-s3-devkitc-1
 **Action**: Upload to ESP32:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 pio run -e esp32-s3-devkitc-1 -t upload
 ```
 
@@ -990,7 +992,7 @@ pio run -e esp32-s3-devkitc-1 -t upload
 **Action**: Start the serial monitor:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 Start-Sleep -Seconds 2
 pio device monitor -e esp32-s3-devkitc-1
 ```
@@ -998,9 +1000,9 @@ pio device monitor -e esp32-s3-devkitc-1
 **Expected Output** (normal mode):
 
 ```
-=== TikiRemote Phase 2: WiFi Stability Test ===
-Project: TikiRemote
-Location: C:\Users\ian\projects\TikiRemote
+=== OpenRemote Phase 2: WiFi Stability Test ===
+Project: OpenRemote
+Location: C:\Users\ian\projects\OpenRemote
 Stress Test Mode: DISABLED
 Free Heap: XXXXX bytes
 Starting WiFi stability test...
@@ -1033,7 +1035,7 @@ Starting WiFi stability test...
 **Action**:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 pio run -e esp32-s3-devkitc-1 -t upload
 Start-Sleep -Seconds 2
 pio device monitor -e esp32-s3-devkitc-1
@@ -1145,7 +1147,7 @@ PASSED - Success rate: 100.0% (target: >= 95%)
 
 **Action**: Create a test results document:
 
-**File**: `TikiRemote/docs/phase2_test_results.md`
+**File**: `OpenRemote/docs/phase2_test_results.md`
 
 **Content**:
 - Test date and time
@@ -1185,7 +1187,7 @@ Before proceeding to Phase 3, verify:
 **Action**: Create a backup:
 
 ```powershell
-cd C:\Users\ian\projects\TikiRemote
+cd C:\Users\ian\projects\OpenRemote
 Copy-Item src\main.cpp src\main.cpp.phase2_working
 ```
 
@@ -1231,10 +1233,10 @@ Once Phase 2 is complete and approved:
 
 | File | Purpose |
 |------|---------|
-| `TikiRemote/src/main.cpp` | Phase 2 WiFi stability firmware |
-| `TikiRemote/src/main.cpp.phase1_backup` | Phase 1 backup |
-| `TikiRemote/docs/plans/phase2_wifi_stability.md` | This plan file |
-| `TikiRemote/docs/phase2_test_results.md` | Test results (created in Step 16) |
+| `OpenRemote/src/main.cpp` | Phase 2 WiFi stability firmware |
+| `OpenRemote/src/main.cpp.phase1_backup` | Phase 1 backup |
+| `OpenRemote/docs/plans/phase2_wifi_stability.md` | This plan file |
+| `OpenRemote/docs/phase2_test_results.md` | Test results (created in Step 16) |
 
 ---
 

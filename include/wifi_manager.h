@@ -1,11 +1,27 @@
 /*
- * WiFi Manager Module
+ * OpenRemote WiFi Manager Module
  * 
  * Handles WiFi connection, reconnection with exponential backoff,
  * BSSID-locked connections, and connection metrics tracking.
  * 
  * Configuration constants are in include/config.h.
  * See docs/wifi_client_guide.md for operational guide.
+ * 
+ * This file is part of OpenRemote.
+ * Copyright (C) 2026 Ian Bamsey
+ * 
+ * OpenRemote is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ * 
+ * OpenRemote is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public License
+ * along with OpenRemote. If not, see <https://www.gnu.org/licenses/>.
  */
 
 #ifndef WIFI_MANAGER_H
