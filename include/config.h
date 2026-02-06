@@ -79,6 +79,8 @@
 #define DEBUG_WIFI 1
 #define DEBUG_SIGNALK 1
 #define DEBUG_DISPLAY 1
+#define DEBUG_BUTTONS 0      // Button state polling debug (dev only)
+#define DEBUG_INSTRUMENTS 0  // Instrument data verbose logging (dev only)
 
 // ============================================================================
 // Feature Flags

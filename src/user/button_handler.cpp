@@ -276,7 +276,7 @@ void buttonHandlerLoop(void) {
                 
                 if (held_duration >= SLEEP_HOLD_THRESHOLD_MS) {
                     btn->sleep_fired = true;
-                    Serial.println("[BTN] ENTER held for 4s - triggering sleep!");
+                    Serial.printf("[BTN] ENTER held for %dms - triggering sleep!\n", SLEEP_HOLD_THRESHOLD_MS);
                     fire_event(button_id, BUTTON_EVENT_SLEEP_REQUEST, held_duration);
                 }
             }

@@ -1,7 +1,11 @@
 /*
  * SignalK Conversion Functions
  * 
- * Centralized conversion functions for SignalK data
+ * Centralized conversion functions for SignalK data.
+ * All conversions delegate to MarineUnits namespace for consistency.
+ * 
+ * SignalK provides data in SI units (m/s, radians, Kelvin).
+ * These functions convert to display units (knots, degrees, Celsius).
  */
 
 #include "signalk_binding.h"

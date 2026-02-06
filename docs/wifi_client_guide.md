@@ -1,7 +1,7 @@
 # WiFi Client Configuration Guide
 
-**Version:** 1.1  
-**Date:** 2026-01-29  
+**Version:** 1.2  
+**Date:** 2026-02-06  
 **Status:** Active
 
 ## Overview
@@ -88,12 +88,12 @@ Scripts in this repo:
 
 #### Deploying scripts to a new OpenPlotter install
 
-From your dev machine (adjust host as needed):
+From your dev machine (connect to the `OpenPlotter` hotspot, or use the Pi's LAN IP — for initial setup):
 
 ```bash
-scp openplotter/*.sh pi@10.0.2.86:/home/pi/
-ssh pi@10.0.2.86 "chmod +x /home/pi/*.sh"
-ssh pi@10.0.2.86 "sudo /home/pi/esp32-ap-config.sh"
+scp openplotter/*.sh pi@10.42.0.1:/home/pi/
+ssh pi@10.42.0.1 "chmod +x /home/pi/*.sh"
+ssh pi@10.42.0.1 "sudo /home/pi/esp32-ap-config.sh"
 ```
 
 #### Verifying after running the script
@@ -153,15 +153,19 @@ wifi-sec.auth-alg = open
 
 ## ESP32 Client Configuration
 
-The following settings are applied in `WiFiManager::begin()`:
+The following settings are applied in `WiFiManager::configure()`:
 
 ```cpp
+WiFi.disconnect(true, true);              // Clear NVS (stale credentials)
+delay(500);
+WiFi.mode(WIFI_OFF);                      // Full radio reset
+delay(1000);
+
 WiFi.mode(WIFI_STA);                      // Station mode only
-WiFi.setAutoConnect(false);               // Manual connection control
-WiFi.setAutoReconnect(false);             // Manual reconnection handling
 WiFi.setSleep(false);                     // Disable power saving (critical!)
-WiFi.setTxPower(WIFI_POWER_19_5dBm);      // Maximum TX power
-WiFi.persistent(false);                   // Don't save credentials to flash
+WiFi.setAutoReconnect(false);             // Manual reconnection handling
+WiFi.setAutoConnect(false);               // Manual connection control
+WiFi.setHostname(WIFI_HOSTNAME);          // mDNS hostname ("TikiRemote")
 ```
 
 ---
@@ -171,10 +175,10 @@ WiFi.persistent(false);                   // Don't save credentials to flash
 ### Phase 1: Network Scan
 
 ```
-1. Set station mode (WIFI_STA)
-2. Disable auto-connect and auto-reconnect
-3. Disable WiFi sleep for stable scanning
-4. Set max TX power (19.5 dBm)
+1. Clear NVS and reset radio (WiFi.disconnect(true, true) + mode OFF/STA)
+2. Set station mode (WIFI_STA)
+3. Disable auto-connect and auto-reconnect
+4. Disable WiFi sleep for stable scanning
 5. Scan all 2.4 GHz channels
 6. If target SSID found:
    - Capture BSSID (MAC address)
@@ -423,66 +427,131 @@ When SignalK WebSocket disconnects:
 ### Successful Connection
 
 ```
-[WiFi][00007764] SCAN_DONE networks=12 duration=6208ms
-[WiFi][00007775] SCAN_RESULT ssid=OpenPlotter rssi=-60 channel=1 bssid=DA:3A:DD:5D:4B:D9
-[WiFi][00007775] TARGET_FOUND ssid=OpenPlotter rssi=-60 channel=1 bssid=DA:3A:DD:5D:4B:D9
-[WiFi][00007868] CONNECT_START ssid=OpenPlotter attempt=1 reconnect=false
-[WiFi][00007868] CONNECT_METHOD bssid_locked channel=1 bssid=DA:3A:DD:5D:4B:D9
-[WiFi][00007907] EVENT=STA_CONNECTED
-[WiFi][00007924] EVENT=GOT_IP ip=10.42.0.240
-[WiFi][00008383] CONNECT_SUCCESS duration=515ms rssi=-65 ip=10.42.0.240 gateway=10.42.0.1
+[WiFi][00008177] SCAN_DONE networks=13 duration=6608ms
+[WiFi][00008177] SCAN_RESULT ssid=OpenPlotter rssi=-66 channel=1 bssid=D8:3A:DD:FD:4B:D9
+[WiFi][00008188] TARGET_FOUND ssid=OpenPlotter rssi=-66 channel=1 bssid=D8:3A:DD:FD:4B:D9
+[WiFi][00008281] CONNECT_START ssid=OpenPlotter attempt=1 reconnect=false
+[WiFi][00008792] CONNECT_METHOD bssid_locked channel=1 bssid=D8:3A:DD:FD:4B:D9
+[WiFi][00008833] EVENT=STA_CONNECTED
+[WiFi][00008857] EVENT=GOT_IP ip=10.42.0.240
+[WiFi][00009299] CONNECT_SUCCESS duration=1018ms rssi=-63 ip=10.42.0.240 gateway=10.42.0.1
 
 ✓ WiFi Connected
   IP: 10.42.0.240
   Gateway: 10.42.0.1
-  RSSI: -65 dBm
+  RSSI: -63 dBm
   Channel: 1
+  MAC: D8:3B:DA:42:7D:64
+```
+
+### AUTH_EXPIRE After ESP32 Reboot
+
+If the ESP32 reboots (firmware upload, power cycle, reset) while connected, the AP may hold a stale association for up to 300 seconds (default `ap_max_inactivity`). During this window, the ESP32's new AUTH requests can fail:
+
+```
+[WiFi][00008300] CONNECT_START ssid=OpenPlotter attempt=1 reconnect=false
+[WiFi][00008812] CONNECT_METHOD bssid_locked channel=1 bssid=D8:3A:DD:FD:4B:D9
+[WiFi][00009850] EVENT=STA_DISCONNECTED reason=2 (AUTH_EXPIRE)
+[WiFi][00023812] CONNECT_FAILED duration=15012ms timeout=15000ms
+```
+
+**This is expected behavior**, not a code bug. The ESP32 reboots without sending a deauthentication frame, so the AP doesn't know the client is gone. The reconnection backoff will retry and succeed once the AP clears the stale entry.
+
+**During development**, you can clear the stale association immediately from the Pi:
+
+```bash
+ssh -T -o StrictHostKeyChecking=no pi@10.42.0.1 "sudo wpa_cli -i wlan1 deauthenticate D8:3B:DA:42:7D:64"
 ```
 
 ### Failed Connection (Main Loop Blocking)
 
 ```
-[WiFi][00007763] SCAN_DONE networks=10 duration=6207ms
-[WiFi][00007773] TARGET_FOUND ssid=OpenPlotter rssi=-49 channel=1 bssid=DA:3A:DD:5D:4B:D9
-[WiFi][00007846] CONNECT_START ssid=OpenPlotter attempt=1 reconnect=false
-[WiFi][00008881] EVENT=STA_DISCONNECTED    <-- Disconnected ~1s after connect
-[WiFi][00009885] EVENT=STA_DISCONNECTED
-[WiFi][00012871] CONNECT_STATUS status=6 (DISCONNECTED) elapsed=5000ms
-[WiFi][00022871] CONNECT_FAILED duration=15025ms timeout=15000ms
+[WiFi][00008177] SCAN_DONE networks=13 duration=6608ms
+[WiFi][00008188] TARGET_FOUND ssid=OpenPlotter rssi=-49 channel=1 bssid=D8:3A:DD:FD:4B:D9
+[WiFi][00008281] CONNECT_START ssid=OpenPlotter attempt=1 reconnect=false
+[WiFi][00009300] EVENT=STA_DISCONNECTED    <-- Disconnected ~1s after connect
+[WiFi][00010300] EVENT=STA_DISCONNECTED
+[WiFi][00013281] CONNECT_STATUS status=6 (DISCONNECTED) elapsed=5000ms
+[WiFi][00023281] CONNECT_FAILED duration=15000ms timeout=15000ms
 
 ✗ WiFi Disconnected
 ```
 
-**Diagnosis**: `STA_DISCONNECTED` immediately after `CONNECT_START` indicates the WiFi task was starved during the connection handshake.
+**Diagnosis**: Repeated `STA_DISCONNECTED` immediately after `CONNECT_START` (without `AUTH_EXPIRE` reason) indicates the WiFi task was starved during the connection handshake. Check main loop for blocking operations.
 
 ---
 
 ## Network Diagram
 
 ```
-┌─────────────────┐     WiFi 2.4 GHz      ┌──────────────────┐
-│   ESP32-S3      │◄────────────────────►│   OpenPlotter    │
-│  TikiRemote     │                       │   Access Point   │
-│  (10.42.0.240)  │                       │   (10.42.0.1)    │
-└─────────────────┘                       └────────┬─────────┘
-        │                                          │
-        │         WebSocket (port 3000)            │
-        └──────────────────────────────────────────┘
-                         │
-                         ▼
-              ┌─────────────────────┐
-              │   SignalK Server    │
-              │   (10.42.0.1:3000)  │
-              └─────────────────────┘
+                         OpenPlotter Hotspot (10.42.0.x)
+                    ┌─────────────────────────────────────┐
+                    │                                     │
+┌─────────────────┐ │  WiFi 2.4 GHz (wlan1)  ┌──────────────────┐
+│   ESP32-S3      │◄┼──────────────────────►│   Raspberry Pi   │
+│  TikiRemote     │ │                        │   OpenPlotter    │
+│  (10.42.0.240)  │ │                        │   wlan1: AP      │
+└─────────────────┘ │                        │   (10.42.0.1)    │
+        │           │                        │                  │
+        │  WebSocket│(port 3000)             │   wlan0: STA     │
+        └───────────┼─────────────────►│   (home network)  │
+                    │                        └────────┬─────────┘
+                    └─────────────────────────────────┘
+                                                      │ Home WiFi
+                                                      │ (wlan0)
+                                              ┌───────┴────────┐
+                                              │  Home Router   │
+                                              │  (openplotter  │
+                                              │   .local)      │
+                                              └───────┬────────┘
+                                                      │
+                                              ┌───────┴────────┐
+                                              │  Dev Laptop    │
+                                              │  (SSH debug)   │
+                                              └────────────────┘
+
+  ESP32 → Pi:  always via wlan1 hotspot (10.42.0.1)
+  Laptop → Pi: via hotspot (10.42.0.1) — primary, always works
+                or via LAN (mDNS: openplotter.local) — dev convenience only
 ```
 
 ### SSH (debugging)
 
-Connect your laptop to the `OpenPlotter` WiFi network, then:
+The Pi's hotspot IP is always `10.42.0.1`. Use this for all SSH access:
 
 ```bash
 ssh pi@10.42.0.1
 ```
+
+> **Note:** `openplotter.local` (mDNS) only works when the Pi is on a LAN with
+> avahi/mDNS. In production (on the boat), only the hotspot network exists —
+> `openplotter.local` will **not** resolve. Always use `10.42.0.1`.
+
+| Dev machine connected to | SSH command | Notes |
+|--------------------------|-------------|-------|
+| `OpenPlotter` hotspot | `ssh pi@10.42.0.1` | **Primary — always works** |
+| Shared LAN (dev only) | `ssh pi@openplotter.local` | mDNS — requires avahi on LAN |
+
+### Serial Monitor (ESP32 debugging)
+
+Use PlatformIO to build, upload, and monitor serial output in one command:
+
+```bash
+cd TikiRemote
+pio run -e esp32-s3-devkitc-1 -t upload -t monitor
+```
+
+To monitor only (no upload):
+
+```bash
+pio device monitor -b 115200
+```
+
+Key serial events to watch for:
+- `CONNECT_SUCCESS duration=XXXms` — healthy connection (expect ~1000ms)
+- `EVENT=STA_DISCONNECTED reason=X` — check reason code (see WiFi Status Codes table)
+- `RECONNECT_ATTEMPT` / `RECONNECT_BACKOFF` — reconnection in progress
+- `GATEWAY_UNREACHABLE` — zombie WiFi detected
 
 ---
 
@@ -506,6 +575,10 @@ pio run -e esp32-s3-devkitc-1 -t upload
 
 ## References
 
+- [ADR-001: WiFi Connection Strategy](adr/001-wifi-connection-strategy.md) - Design decisions
 - [ADR-002: SignalK Metadata Binding](adr/002-signalk-metadata-binding.md) - WiFi stability findings
+- [RTL8811AU Driver Guide](rtl8811au_driver_guide.md) - USB WiFi adapter for Pi
+- [OpenPlotter Scripts](../openplotter/README.md) - AP configuration and driver scripts
 - [SignalK Dataflow Design](design/signalk-metadata-binding-dataflow.md) - Two-thread architecture
 - [WiFiManager Source](../src/wifi/wifi_manager.cpp) - Connection implementation
+- [Agent Guidelines](../agents.md) - Debugging procedures and project rules

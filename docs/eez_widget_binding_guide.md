@@ -109,13 +109,22 @@ DEFINE_EEZ_WIDGET_GETTER(ui_temperature)
 
 **Why getters?** This abstraction layer protects your code from EEZ widget name changes. If EEZ renames `ui_temperature` to `ui_temp`, you only update the getter function.
 
+**Important:** After adding the getter, also add its declaration to `include/user/widget_getters.h`:
+
+```cpp
+lv_obj_t* get_widget_ui_temperature(void);
+```
+
+This header is automatically included by `signalk_bindings.cpp`, so no manual `extern` declarations are needed elsewhere.
+
 **Example addition:**
 
 ```cpp
-// Add after existing getters
-lv_obj_t* get_widget_ui_temperature(void) { 
-    return objects.ui_temperature; 
-}
+// In src/user/widget_getters.cpp - add after existing getters
+DEFINE_EEZ_WIDGET_GETTER(ui_temperature)
+
+// In include/user/widget_getters.h - add declaration
+lv_obj_t* get_widget_ui_temperature(void);
 ```
 
 ---
@@ -182,6 +191,14 @@ float convert_pa_to_hpa(float x) {
     return x / 100.0f;
 }
 ```
+
+**Important:** After adding a new conversion function, also add its declaration to `include/user/signalk_conversions.h`:
+
+```cpp
+float convert_pa_to_hpa(float x);
+```
+
+This header is automatically included by `signalk_bindings.cpp`, so no manual `extern` declarations are needed elsewhere.
 
 **Check existing conversions first** - many common conversions are already implemented!
 
@@ -451,6 +468,30 @@ void InstrumentData::reset() {
 
 ---
 
+## Limitations & Special Cases
+
+The metadata binding system handles most SignalK data automatically, but there are two special cases that require manual handling:
+
+### Battery Voltage
+
+**Why manual:** The SignalK path uses wildcard matching (`electrical.batteries.*.voltage`), but the binding system only supports exact path matches.
+
+**Location:** `src/instrument_data.cpp` - `instrumentDataHandleSignalK()` and `instrumentDataUpdateUI()`
+
+**Pattern:** Manual path matching with `path.startsWith("electrical.batteries.")` and `path.endsWith(".voltage")`, then direct storage and widget update.
+
+### Datetime
+
+**Why manual:** The SignalK value is a string (`navigation.datetime`), but the binding system only handles `float` conversions.
+
+**Location:** `src/instrument_data.cpp` - `instrumentDataHandleDateTime()` and `instrumentDataUpdateUI()`
+
+**Pattern:** Separate callback for string values, manual parsing with `datetime_utils.cpp`, then direct widget update.
+
+**Note:** If you need to add a string-based SignalK value or a wildcard-matched path, follow the patterns in `instrument_data.cpp` for battery voltage or datetime handling.
+
+---
+
 ## Troubleshooting
 
 ### Widget Doesn't Appear
@@ -545,10 +586,12 @@ Use this checklist when adding a new widget:
 
 - [ ] Widget created in EEZ Studio with descriptive name
 - [ ] EEZ Studio build/export completed
-- [ ] Widget getter function added to `widget_getters.cpp` (~3 lines)
+- [ ] Widget getter function added to `widget_getters.cpp` (~1 line with macro)
+- [ ] Widget getter declaration added to `include/user/widget_getters.h` (~1 line)
 - [ ] Data field added to `InstrumentData` struct in `signalk_client.h` (~1 line)
 - [ ] Validity flag added to `InstrumentData` struct (~1 line)
 - [ ] Conversion function added (if needed) to `signalk_conversions.cpp` (~3 lines, usually exists)
+- [ ] Conversion function declaration added to `include/user/signalk_conversions.h` (if new conversion, ~1 line)
 - [ ] PROGMEM path constant added to `signalk_bindings.cpp` (~1 line)
 - [ ] PROGMEM widget name constant added to `signalk_bindings.cpp` (~1 line)
 - [ ] PROGMEM unit suffix added (if needed) (~1 line)
@@ -569,3 +612,4 @@ Use this checklist when adding a new widget:
 | Version | Date | Changes |
 |---------|------|---------|
 | 1.0 | 2026-01-23 | Initial guide created |
+| 1.1 | 2026-02-06 | Updated to reflect header files (widget_getters.h, signalk_conversions.h) - no manual extern declarations needed. Added Limitations & Special Cases section for battery voltage and datetime. |

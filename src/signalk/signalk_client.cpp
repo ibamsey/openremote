@@ -56,16 +56,6 @@ void InstrumentData::reset() {
 }
 
 // ============================================================================
-// MarineDataUtils
-// ============================================================================
-
-float MarineDataUtils::normalizeAngle(float angle) {
-    while (angle < 0) angle += 360.0f;
-    while (angle >= 360.0f) angle -= 360.0f;
-    return angle;
-}
-
-// ============================================================================
 // SignalKClient Constructor/Destructor
 // ============================================================================
 
@@ -268,36 +258,6 @@ void SignalKClient::loop() {
     _checkConnectionHealth();
 }
 
-// ============================================================================
-// Data Access (Thread-Safe)
-// ============================================================================
-
-bool SignalKClient::getValue(const String& path, SignalKValue& value) {
-    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
-        auto it = _cached_values.find(path);
-        if (it != _cached_values.end() && it->second.valid) {
-            value = it->second;
-            xSemaphoreGive(_data_mutex);
-            return true;
-        }
-        xSemaphoreGive(_data_mutex);
-    }
-    return false;
-}
-
-float SignalKClient::getValueAsFloat(const String& path, float default_value) {
-    SignalKValue value;
-    return getValue(path, value) ? value.value : default_value;
-}
-
-InstrumentData SignalKClient::getInstrumentData() {
-    InstrumentData data;
-    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
-        data = _instrument_data;
-        xSemaphoreGive(_data_mutex);
-    }
-    return data;
-}
 
 // ============================================================================
 // WebSocket Event Handler (Static)
@@ -443,6 +403,9 @@ void SignalKClient::_processDeltaMessage(JsonDocument& doc) {
         
         unsigned long timestamp = millis();
         
+        // Update connection health timestamp (essential side-effect from removed _storeValue/_storeStringValue)
+        _last_data_received = millis();
+        
         JsonArray values = update["values"].as<JsonArray>();
         for (JsonObject value_obj : values) {
             if (!value_obj["path"].is<const char*>()) continue;
@@ -453,8 +416,20 @@ void SignalKClient::_processDeltaMessage(JsonDocument& doc) {
             // Handle different value types
             if (value.is<float>() || value.is<double>() || value.is<int>()) {
                 float float_val = value.as<float>();
-                _storeValue(path, float_val, source, timestamp);
-                _updateInstrumentData(path, float_val);
+                
+                // Construct SignalKValue and invoke callback (essential side-effect from removed _storeValue)
+                SignalKValue sk_value;
+                sk_value.path = path;
+                sk_value.value = float_val;
+                sk_value.string_value = "";
+                sk_value.source = source;
+                sk_value.timestamp = timestamp;
+                sk_value.valid = true;
+                sk_value.is_string = false;
+                
+                if (_data_callback) {
+                    _data_callback(path, sk_value);
+                }
                 
                 // Debug: log electrical paths to help identify battery voltage paths
                 static unsigned long last_electrical_log = 0;
@@ -469,156 +444,57 @@ void SignalKClient::_processDeltaMessage(JsonDocument& doc) {
                 if (obj["latitude"].is<float>() && obj["longitude"].is<float>()) {
                     float lat = obj["latitude"].as<float>();
                     float lon = obj["longitude"].as<float>();
-                    _storeValue(path + ".latitude", lat, source, timestamp);
-                    _storeValue(path + ".longitude", lon, source, timestamp);
-                    _updateInstrumentData(path + ".latitude", lat);
-                    _updateInstrumentData(path + ".longitude", lon);
+                    
+                    // Construct SignalKValue for latitude
+                    SignalKValue lat_value;
+                    lat_value.path = path + ".latitude";
+                    lat_value.value = lat;
+                    lat_value.string_value = "";
+                    lat_value.source = source;
+                    lat_value.timestamp = timestamp;
+                    lat_value.valid = true;
+                    lat_value.is_string = false;
+                    
+                    if (_data_callback) {
+                        _data_callback(lat_value.path, lat_value);
+                    }
+                    
+                    // Construct SignalKValue for longitude
+                    SignalKValue lon_value;
+                    lon_value.path = path + ".longitude";
+                    lon_value.value = lon;
+                    lon_value.string_value = "";
+                    lon_value.source = source;
+                    lon_value.timestamp = timestamp;
+                    lon_value.valid = true;
+                    lon_value.is_string = false;
+                    
+                    if (_data_callback) {
+                        _data_callback(lon_value.path, lon_value);
+                    }
                 }
                 
             } else if (value.is<const char*>()) {
                 String string_val = value.as<String>();
-                _storeStringValue(path, string_val, source, timestamp);
+                
+                // Construct SignalKValue and invoke callback (essential side-effect from removed _storeStringValue)
+                SignalKValue sk_value;
+                sk_value.path = path;
+                sk_value.value = 0.0f;
+                sk_value.string_value = string_val;
+                sk_value.source = source;
+                sk_value.timestamp = timestamp;
+                sk_value.valid = true;
+                sk_value.is_string = true;
+                
+                if (_data_callback) {
+                    _data_callback(path, sk_value);
+                }
             }
         }
     }
 }
 
-// ============================================================================
-// Data Storage
-// ============================================================================
-
-void SignalKClient::_storeValue(const String& path, float value, const String& source, unsigned long timestamp) {
-    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
-        SignalKValue& cached = _cached_values[path];
-        cached.path = path;
-        cached.value = value;
-        cached.source = source;
-        cached.timestamp = timestamp;
-        cached.is_string = false;
-        cached.valid = true;
-        
-        // Update last data received timestamp for connection health check
-        _last_data_received = millis();
-        
-        xSemaphoreGive(_data_mutex);
-        
-        // Notify callback
-        if (_data_callback) {
-            _data_callback(path, cached);
-        }
-    }
-}
-
-/**
- * @brief Store a string value from SignalK (e.g., navigation.datetime)
- * 
- * Unlike _storeValue() which handles numeric data, this function handles
- * SignalK paths that return string values. Currently used for:
- * - navigation.datetime (ISO 8601 UTC timestamp)
- * 
- * The callback is invoked after storing, allowing instrument_data to process
- * the string (e.g., parse datetime and convert to local timezone).
- * 
- * @param path      SignalK path (e.g., "navigation.datetime")
- * @param value     String value from SignalK
- * @param source    Data source identifier
- * @param timestamp Timestamp of the data
- * 
- * @note If mutex acquisition fails (timeout), the value is dropped and an
- *       error is logged. This can cause string-based displays (like time)
- *       to stop updating while numeric displays continue working.
- */
-void SignalKClient::_storeStringValue(const String& path, const String& value, const String& source, unsigned long timestamp) {
-    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
-        SignalKValue& cached = _cached_values[path];
-        cached.path = path;
-        cached.string_value = value;
-        cached.source = source;
-        cached.timestamp = timestamp;
-        cached.is_string = true;
-        cached.valid = true;
-        
-        // Update last data received timestamp for connection health monitoring
-        // Note: This was previously missing for string values, causing connection
-        // health checks to potentially fail even when datetime was being received
-        _last_data_received = millis();
-        
-        xSemaphoreGive(_data_mutex);
-        
-        // Notify registered callback (e.g., onSignalKData in main.cpp)
-        // The callback can then route to appropriate handler
-        if (_data_callback) {
-            _data_callback(path, cached);
-        }
-    } else {
-        // Mutex timeout - this can cause time display to freeze!
-        // If this error appears, investigate mutex contention
-        static unsigned long last_string_mutex_error = 0;
-        if (millis() - last_string_mutex_error > 5000) {
-            Serial.printf("[SIGNALK] String mutex timeout for path: %s\n", path.c_str());
-            last_string_mutex_error = millis();
-        }
-    }
-}
-
-void SignalKClient::_updateInstrumentData(const String& path, float value) {
-    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
-        _instrument_data.last_update = millis();
-        
-        // Wind data
-        if (path == "environment.wind.speedApparent") {
-            _instrument_data.aws_knots = MarineDataUtils::msToKnots(value);
-            _instrument_data.wind_valid = true;
-        } else if (path == "environment.wind.angleApparent") {
-            _instrument_data.awa_degrees = MarineDataUtils::normalizeAngle(MarineDataUtils::radToDegrees(value));
-            _instrument_data.wind_valid = true;
-        } else if (path == "environment.wind.speedTrue") {
-            _instrument_data.tws_knots = MarineDataUtils::msToKnots(value);
-            _instrument_data.wind_valid = true;
-        } else if (path == "environment.wind.directionTrue") {
-            _instrument_data.twd_degrees = MarineDataUtils::normalizeAngle(MarineDataUtils::radToDegrees(value));
-            _instrument_data.wind_valid = true;
-        }
-        // Navigation data
-        else if (path == "navigation.speedOverGround") {
-            _instrument_data.sog_knots = MarineDataUtils::msToKnots(value);
-            _instrument_data.nav_valid = true;
-        } else if (path == "navigation.courseOverGroundTrue") {
-            _instrument_data.cog_degrees = MarineDataUtils::normalizeAngle(MarineDataUtils::radToDegrees(value));
-            _instrument_data.nav_valid = true;
-        } else if (path == "navigation.headingTrue") {
-            _instrument_data.heading_degrees = MarineDataUtils::normalizeAngle(MarineDataUtils::radToDegrees(value));
-            _instrument_data.nav_valid = true;
-        } else if (path == "navigation.position.latitude") {
-            _instrument_data.latitude = value;
-            _instrument_data.nav_valid = true;
-        } else if (path == "navigation.position.longitude") {
-            _instrument_data.longitude = value;
-            _instrument_data.nav_valid = true;
-        }
-        // Depth data
-        else if (path == "environment.depth.belowKeel" || path == "environment.depth.belowTransducer") {
-            _instrument_data.depth_meters = value;
-            _instrument_data.depth_valid = true;
-        }
-        // Electrical data - handle any battery voltage path
-        // SignalK battery paths can be: electrical.batteries.house.voltage, 
-        // electrical.batteries.0.voltage, electrical.batteries.<uuid>.voltage, etc.
-        else if (path.startsWith("electrical.batteries.") && path.endsWith(".voltage")) {
-            _instrument_data.battery_voltage = value;  // SignalK sends voltage in volts
-            _instrument_data.electrical_valid = true;
-            
-            // Log first battery voltage path received (debug)
-            static bool logged_battery_path = false;
-            if (!logged_battery_path) {
-                Serial.printf("[SIGNALK] Battery voltage path: %s = %.2fV\n", path.c_str(), value);
-                logged_battery_path = true;
-            }
-        }
-        
-        xSemaphoreGive(_data_mutex);
-    }
-}
 
 // ============================================================================
 // Subscription
@@ -722,40 +598,16 @@ void SignalKClient::_handleReconnection() {
 // ============================================================================
 
 void SignalKClient::_checkDataStaleness() {
-    unsigned long now = millis();
-    
-    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        for (auto& pair : _cached_values) {
-            if (pair.second.valid && (now - pair.second.timestamp) > SIGNALK_DATA_STALE_THRESHOLD_MS) {
-                pair.second.valid = false;
-            }
-        }
-        
-        // Check instrument data staleness
-        if (_instrument_data.last_update > 0 && 
-            (now - _instrument_data.last_update) > SIGNALK_DATA_STALE_THRESHOLD_MS) {
-            _instrument_data.wind_valid = false;
-            _instrument_data.nav_valid = false;
-            _instrument_data.depth_valid = false;
-            _instrument_data.electrical_valid = false;
-        }
-        
-        xSemaphoreGive(_data_mutex);
-    }
+    // Data staleness is now handled by instrument_data.cpp via instrumentDataIsValid()
+    // This function is kept for API compatibility but no longer performs any operations
+    // on the removed _cached_values and _instrument_data structures.
 }
 
 void SignalKClient::_invalidateAllData() {
-    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
-        for (auto& pair : _cached_values) {
-            pair.second.valid = false;
-        }
-        _instrument_data.wind_valid = false;
-        _instrument_data.nav_valid = false;
-        _instrument_data.depth_valid = false;
-        _instrument_data.electrical_valid = false;
-        
-        xSemaphoreGive(_data_mutex);
-    }
+    // Data invalidation is now handled by instrument_data.cpp via instrumentDataInvalidate()
+    // which is called from onSignalKStateChange() in main.cpp when disconnection occurs.
+    // This function is kept for API compatibility but no longer performs any operations
+    // on the removed _cached_values and _instrument_data structures.
 }
 
 // ============================================================================
@@ -840,10 +692,13 @@ void SignalKClient::_checkConnectionHealth() {
         Serial.println("[SIGNALK] Forcing reconnection...");
         
         // Force disconnect and trigger reconnection
+        // NOTE: Both stop() and destroy() can block indefinitely and trigger
+        // watchdog timeout when server is unreachable. We just abandon the old
+        // client pointer - this leaks memory but prevents crash. Memory leak
+        // is acceptable for occasional reconnections.
         if (_ws_client != nullptr) {
-            esp_websocket_client_stop(_ws_client);
-            esp_websocket_client_destroy(_ws_client);
-            _ws_client = nullptr;
+            Serial.println("[SIGNALK] Abandoning stale client (avoiding blocking cleanup)");
+            _ws_client = nullptr;  // Abandon without destroy - prevents watchdog
         }
         
         _setState(SK_RECONNECTING, "Connection timeout - no data received");

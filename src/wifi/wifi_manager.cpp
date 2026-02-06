@@ -1,7 +1,11 @@
 /*
  * WiFi Manager Implementation
  * 
- * Extracted from Phase 2 main.cpp
+ * Handles WiFi connection, reconnection with exponential backoff,
+ * BSSID-locked connections, and connection metrics tracking.
+ * 
+ * See docs/wifi_client_guide.md for configuration and troubleshooting.
+ * See docs/adr/001-wifi-connection-strategy.md for design decisions.
  */
 
 #include "wifi_manager.h"
@@ -504,7 +508,9 @@ void WiFiManager::handleReconnection() {
                         "RECONNECT_BACKOFF next_attempt_in=%lums", _reconnect_delay);
                     logEvent(backoff_msg);
                 }
-                _reconnect_next_time = now + _reconnect_delay;
+                // Use fresh millis() — not `now` from function entry — because
+                // attemptConnection() blocked for up to 15 s, making `now` stale.
+                _reconnect_next_time = millis() + _reconnect_delay;
                 _reconnect_state = RECONNECT_WAITING;
             }
             break;

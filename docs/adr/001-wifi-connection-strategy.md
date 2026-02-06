@@ -77,7 +77,7 @@ WiFi.setSleep(false);
 ```cpp
 // Initial delay: 2 seconds
 // Multiplier: 1.5x per failure
-// Max delay: 60 seconds
+// Max delay: 30 seconds
 // Max attempts before rescan: 5
 
 _reconnect_delay = min(
@@ -159,15 +159,16 @@ struct WiFiMetrics {
 - `src/wifi/wifi_manager.cpp` - Full implementation
 - `include/config.h` - WiFi credentials and timing constants
 
-**Key Configuration:**
+**Key Configuration (see `include/config.h` for current values):**
 ```cpp
 // config.h
 #define WIFI_SSID "OpenPlotter"
 #define WIFI_PASSWORD "..."
 #define WIFI_HOSTNAME "TikiRemote"
-#define WIFI_CONNECT_TIMEOUT_MS 30000
+#define WIFI_CONNECT_TIMEOUT_MS 15000
 #define WIFI_RECONNECT_DELAY_MS 2000
-#define WIFI_RECONNECT_MAX_DELAY_MS 60000
+#define WIFI_RECONNECT_MAX_DELAY_MS 30000
+#define WIFI_RECONNECT_BACKOFF_MULTIPLIER 1.5f
 #define WIFI_MAX_RECONNECT_ATTEMPTS 5
 ```
 

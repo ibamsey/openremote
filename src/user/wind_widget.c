@@ -78,7 +78,6 @@ typedef struct {
     bool show_tws;               // Display mode: false=AWS, true=TWS
     lv_obj_t *speed_label;       // Center speed display
     lv_obj_t *mode_label;        // Mode indicator ([AWS]/[TWS])
-    lv_obj_t *pointer_obj;       // Unused, kept for potential future use
     lv_obj_t *angle_labels[11];  // Scale labels (30°, 60°, ..., 330°)
 } wind_widget_data_t;
 

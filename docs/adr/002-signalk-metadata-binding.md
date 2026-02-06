@@ -93,12 +93,17 @@ lv_obj_t* get_widget_ui_depth(void) { return custom_objects.ui_depth; }
 ```
 include/
   signalk_binding.h          ← Metadata structures
+  user/
+    widget_getters.h         ← Widget getter declarations
+    signalk_conversions.h    ← Conversion function declarations
 
 src/user/
-  signalk_conversions.cpp    ← Conversion functions
+  signalk_conversions.cpp    ← Conversion functions (delegates to MarineUnits)
   widget_getters.cpp         ← Widget pointer getters (EEZ abstraction)
   signalk_bindings.cpp       ← Metadata table + router
 ```
+
+**Note:** Header files (`widget_getters.h`, `signalk_conversions.h`) eliminate the need for manual `extern` declarations when adding new widgets or conversions.
 
 All new files are in preserved directories (`include/`, `src/user/`) - fully compatible with EEZ round-trip generation.
 
@@ -244,8 +249,8 @@ This pattern should be used for **any** UI updates triggered by callbacks runnin
 
 ### Phase 1: Infrastructure
 - Create `include/signalk_binding.h`
-- Create `src/user/signalk_conversions.cpp`
-- Create `src/user/widget_getters.cpp`
+- Create `src/user/signalk_conversions.cpp` + `include/user/signalk_conversions.h`
+- Create `src/user/widget_getters.cpp` + `include/user/widget_getters.h`
 
 ### Phase 2: Metadata Table
 - Create `src/user/signalk_bindings.cpp`
@@ -273,7 +278,9 @@ This pattern should be used for **any** UI updates triggered by callbacks runnin
 |-----------|----------|-------|
 | Metadata table | `src/user/signalk_bindings.cpp` | Fully preserved |
 | Widget getters | `src/user/widget_getters.cpp` | May need updates if EEZ renames widgets |
-| Conversions | `src/user/signalk_conversions.cpp` | Fully preserved |
+| Widget getter headers | `include/user/widget_getters.h` | Fully preserved |
+| Conversions | `src/user/signalk_conversions.cpp` | Delegates to `MarineUnits` namespace |
+| Conversion headers | `include/user/signalk_conversions.h` | Fully preserved |
 | Binding header | `include/signalk_binding.h` | Fully preserved |
 
 ### Requires Attention After EEZ Regeneration

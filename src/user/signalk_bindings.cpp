@@ -1,31 +1,23 @@
 /*
  * SignalK Metadata Bindings
  * 
- * Metadata table defining SignalK path → widget bindings
- * All strings stored in PROGMEM to save RAM
+ * Metadata-driven binding system that automatically routes SignalK data to UI widgets.
+ * 
+ * Features:
+ * - Automatic SignalK path subscriptions (no manual subscription calls needed)
+ * - Centralized unit conversions via function pointers
+ * - PROGMEM string storage to save RAM
+ * - Thread-safe data storage with mutex protection
+ * 
+ * See docs/eez_widget_binding_guide.md for adding new widgets.
  */
 
 #include "signalk_binding.h"
 #include "../include/instrument_data.h"
 #include "../include/signalk_client.h"
+#include "../include/user/signalk_conversions.h"
+#include "../include/user/widget_getters.h"
 #include "signalk_binding_macros.h"
-
-// Forward declarations for conversion functions
-extern float convert_identity(float x);
-extern float convert_ms_to_knots(float x);
-extern float convert_rad_to_deg(float x);
-extern float convert_kelvin_to_celsius(float x);
-
-// Forward declarations for widget getters
-// (Implemented in src/user/widget_getters.cpp)
-extern lv_obj_t* get_widget_ui_sog(void);
-extern lv_obj_t* get_widget_ui_sog_avg(void);
-extern lv_obj_t* get_widget_ui_sog_max(void);
-extern lv_obj_t* get_widget_ui_depth(void);
-extern lv_obj_t* get_widget_ui_cog(void);
-extern lv_obj_t* get_widget_ui_heading(void);
-extern lv_obj_t* get_widget_ui_status(void);
-extern lv_obj_t* get_widget_null(void);
 
 // Forward declaration - we'll access InstrumentData via instrumentDataGet()
 // For storage pointers, we need to get a reference to the actual data

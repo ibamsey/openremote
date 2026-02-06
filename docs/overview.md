@@ -10,6 +10,7 @@ This document provides an index to all project documentation.
 | [config.h](../include/config.h) | Configuration reference |
 | [WiFi Client Guide](wifi_client_guide.md) | ESP32 WiFi configuration and troubleshooting |
 | [RTL8811AU Driver Guide](rtl8811au_driver_guide.md) | USB WiFi adapter driver installation and build process |
+| [EEZ Widget Binding Guide](eez_widget_binding_guide.md) | Step-by-step guide for adding SignalK widgets |
 
 ---
 
@@ -150,12 +151,18 @@ WebSocket client for SignalK server:
 
 SignalK data processing and UI binding:
 
-- Unit conversion (SI → nautical)
+- Unit conversion (SI → nautical) via `MarineUnits` namespace
 - Mutex-protected data storage
-- LVGL element updates
+- LVGL element updates via metadata binding system
 - Data staleness detection
+- Consolidated mutex usage (single acquisition per update cycle)
 
 **Header:** `include/instrument_data.h`
+
+**Related:**
+- `src/user/signalk_bindings.cpp` - Metadata-driven widget binding system
+- `include/user/widget_getters.h` - Widget getter function declarations
+- `include/user/signalk_conversions.h` - Conversion function declarations
 
 ### UI Screens (`src/ui/`)
 
@@ -171,11 +178,22 @@ Custom UI modifications:
 
 - `screen_extensions.c` - Wind angle pointers, connection status overlay
 - `screen_extensions.h` - Extension API
+- `widget_getters.cpp` - Widget getter functions (abstraction layer for EEZ widgets)
+- `widget_getters.h` - Widget getter declarations
+- `signalk_bindings.cpp` - Metadata-driven SignalK widget binding system
+- `signalk_conversions.cpp` - Unit conversion functions
+- `signalk_conversions.h` - Conversion function declarations
 
 **Connection Status Overlay Functions:**
 - `show_connection_lost_overlay(message)` - Display overlay with custom message
 - `hide_connection_lost_overlay()` - Hide overlay when connected
 - `is_connection_overlay_visible()` - Check overlay state
+
+**Widget Binding System:**
+- Automatic SignalK path subscriptions from metadata table
+- Centralized unit conversions via `MarineUnits` namespace
+- Thread-safe data storage with mutex protection
+- See [EEZ Widget Binding Guide](eez_widget_binding_guide.md) for details
 
 ---
 
@@ -244,9 +262,14 @@ Connect at 115200 baud. Key prefixes:
 In `config.h`:
 
 ```cpp
-#define DEBUG_WIFI 1      // WiFi events
-#define DEBUG_SIGNALK 1   // SignalK data
+#define DEBUG_WIFI 1         // WiFi events (production useful)
+#define DEBUG_SIGNALK 1      // SignalK data (production useful)
+#define DEBUG_DISPLAY 1      // Display manager events
+#define DEBUG_BUTTONS 0      // Button state polling (dev only)
+#define DEBUG_INSTRUMENTS 0  // Instrument data verbose logging (dev only)
 ```
+
+**Note:** `DEBUG_BUTTONS` and `DEBUG_INSTRUMENTS` are disabled by default to reduce CPU load in production. Enable only for development/debugging.
 
 ### Stress Testing
 
@@ -268,5 +291,14 @@ Enable in `config.h`:
 | v0.5.0 | 5 | 2026-01-20 | SignalK client |
 | v0.6.0 | 6 | 2026-01-20 | EEZ UI integration |
 | v0.7.0 | 7 | 2026-01-20 | Extended display |
+| v0.7.1 | 7+ | 2026-02-06 | Code review improvements: SignalK client fixes, metadata binding headers, consolidated conversions, DEBUG flags |
+
+**Recent Improvements (2026-02-06):**
+- Fixed SignalK client watchdog timeout in connection health checks
+- Removed duplicate data processing paths
+- Created `widget_getters.h` and `signalk_conversions.h` headers
+- Consolidated unit conversions to single `MarineUnits` namespace
+- Added DEBUG flags for dev-only logging
+- Updated widget binding guide with special cases documentation
 
 View with: `git tag` or `git log --oneline`

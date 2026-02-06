@@ -1,8 +1,10 @@
 /*
  * TikiRemote Instrument Data Handler
  * 
- * Manages marine instrument data from SignalK and updates LVGL UI
- * Phase 6: Marine Instrument UI
+ * Manages marine instrument data from SignalK and updates LVGL UI.
+ * Uses metadata-driven binding system for automatic widget updates.
+ * 
+ * Phase 7: Extended Instrument Display
  */
 
 #ifndef INSTRUMENT_DATA_H

@@ -339,7 +339,7 @@ void setup() {
     
     Serial.println("\n========================================");
     Serial.println("  TikiRemote - Marine Instrument Display");
-    Serial.println("  Phase 6: Marine Instrument UI");
+    Serial.println("  Phase 7: Extended Instrument Display");
     Serial.println("========================================\n");
     
     // Check wake reason (if woke from deep sleep)
@@ -395,6 +395,7 @@ void loop() {
         buttonHandlerLoop();
         
         // Debug: periodically show button states
+#if DEBUG_BUTTONS
         static unsigned long last_btn_debug = 0;
         if (now - last_btn_debug >= 5000) {
             last_btn_debug = now;
@@ -404,6 +405,7 @@ void loop() {
                 buttonHandlerIsPressed(BUTTON_ENTER),
                 digitalRead(4), digitalRead(6), digitalRead(5));
         }
+#endif
     }
 
     // Bring up a minimal boot console screen only if WiFi isn't up quickly.

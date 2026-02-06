@@ -1,7 +1,11 @@
 /*
  * WiFi Manager Module
  * 
- * Handles WiFi connection, reconnection, and metrics tracking
+ * Handles WiFi connection, reconnection with exponential backoff,
+ * BSSID-locked connections, and connection metrics tracking.
+ * 
+ * Configuration constants are in include/config.h.
+ * See docs/wifi_client_guide.md for operational guide.
  */
 
 #ifndef WIFI_MANAGER_H

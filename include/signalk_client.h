@@ -1,8 +1,15 @@
 /*
  * TikiRemote SignalK WebSocket Client
  * 
- * Native ESP32 WebSocket client for SignalK marine data
- * Based on: CrowPanel reference implementation
+ * Native ESP32 WebSocket client for SignalK marine data.
+ * Handles WebSocket connection, JSON delta message parsing, automatic
+ * subscriptions, and thread-safe data delivery via callbacks.
+ * 
+ * Features:
+ * - Automatic path subscriptions from metadata binding table
+ * - Connection health monitoring with zombie WiFi detection
+ * - Exponential backoff reconnection strategy
+ * - Thread-safe data callbacks (no LVGL calls from WebSocket thread)
  */
 
 #ifndef SIGNALK_CLIENT_H
@@ -12,7 +19,6 @@
 #include <WiFi.h>
 #include <ArduinoJson.h>
 #include <esp_websocket_client.h>
-#include <map>
 #include <vector>
 #include <functional>
 #include <freertos/FreeRTOS.h>
@@ -179,11 +185,6 @@ public:
     void subscribeToDepthData();
     void subscribeToElectricalData();
     
-    // Data access (thread-safe)
-    bool getValue(const String& path, SignalKValue& value);
-    float getValueAsFloat(const String& path, float default_value = 0.0f);
-    InstrumentData getInstrumentData();
-    
     // Callbacks
     void onDataReceived(SignalKDataCallback cb) { _data_callback = cb; }
     void onStateChange(SignalKStateCallback cb) { _state_callback = cb; }
@@ -200,9 +201,7 @@ private:
     int _connection_attempts;
     
     // Data management
-    std::map<String, SignalKValue> _cached_values;
     std::vector<String> _subscribed_paths;
-    InstrumentData _instrument_data;
     
     // Thread safety
     SemaphoreHandle_t _data_mutex;
@@ -216,29 +215,16 @@ private:
     void _handleWebSocketEvent(int32_t event_id, void* event_data);
     void _handleMessage(const String& message);
     void _processDeltaMessage(JsonDocument& doc);
-    void _storeValue(const String& path, float value, const String& source, unsigned long timestamp);
-    void _storeStringValue(const String& path, const String& value, const String& source, unsigned long timestamp);
     void _sendSubscription();
     void _handleReconnection();
     void _checkDataStaleness();
     void _checkConnectionHealth();
     void _invalidateAllData();
-    void _updateInstrumentData(const String& path, float value);
     
     // Static event handler
     static void _staticEventHandler(void* handler_args, esp_event_base_t base, 
                                     int32_t event_id, void* event_data);
     static SignalKClient* _instance;
-};
-
-// Marine data conversion utilities
-class MarineDataUtils {
-public:
-    static float msToKnots(float ms) { return ms * 1.94384f; }
-    static float knotsToMs(float knots) { return knots / 1.94384f; }
-    static float radToDegrees(float rad) { return rad * 180.0f / PI; }
-    static float degreesToRad(float deg) { return deg * PI / 180.0f; }
-    static float normalizeAngle(float angle);
 };
 
 // Global instance

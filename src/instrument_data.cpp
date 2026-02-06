@@ -9,6 +9,7 @@
 #include "ui/screens.h"
 #include "user/screen_extensions.h"
 #include "user/wind_widget.h"
+#include "user/widget_getters.h"
 #include "signalk_binding.h"
 #include "datetime_utils.h"
 #include <lvgl.h>
@@ -207,41 +208,70 @@ void instrumentDataUpdateUI() {
     signalkBindingUpdateAllWidgets();
     
     // ========================================================================
-    // DateTime UI Update
+    // Consolidated mutex acquisition - acquire once, copy all needed data,
+    // release, then update widgets without holding the mutex
     // ========================================================================
-    // DateTime is handled separately from numeric SignalK data because it
-    // involves string values that have already been parsed and formatted.
-    // 
-    // Troubleshooting time display freezes:
-    // 1. Check for "[DATETIME] ERROR: Failed to acquire mutex" in logs
-    // 2. Check "[DATETIME] State:" periodic log (every 30s) to see if data is stale
-    // 3. Verify "[SK] navigation.datetime = ..." appears in logs (data receiving)
-    // 4. Check for "[DATETIME] Parse failed" (malformed timestamps)
+    // This pattern matches signalkBindingUpdateAllWidgets() and ensures
+    // consistent data snapshots while minimizing mutex hold time.
     // ========================================================================
-    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+        // Copy all needed data into stack locals
+        bool datetime_valid = _instrument_data.datetime_valid;
+        char time_string[6];
+        char date_string[16];
+        strncpy(time_string, _instrument_data.time_string, sizeof(time_string));
+        strncpy(date_string, _instrument_data.date_string, sizeof(date_string));
+        
+        bool electrical_valid = _instrument_data.electrical_valid;
+        float battery_voltage = _instrument_data.battery_voltage;
+        
+        bool wind_valid = _instrument_data.wind_valid;
+        float awa_degrees = _instrument_data.awa_degrees;
+        float twd_degrees = _instrument_data.twd_degrees;
+        float aws_knots = _instrument_data.aws_knots;
+        float tws_knots = _instrument_data.tws_knots;
+        
+        bool nav_valid = _instrument_data.nav_valid;
+        float sog_knots = _instrument_data.sog_knots;
+        float cog_degrees = _instrument_data.cog_degrees;
+        float heading_degrees = _instrument_data.heading_degrees;
+        float depth_meters = _instrument_data.depth_meters;
+        
+        // Release mutex before updating widgets
+        xSemaphoreGive(_data_mutex);
+        
+        // ====================================================================
+        // DateTime UI Update
+        // ====================================================================
+        // DateTime is handled separately from numeric SignalK data because it
+        // involves string values that have already been parsed and formatted.
+        // 
+        // Troubleshooting time display freezes:
+        // 1. Check for "[DATETIME] ERROR: Failed to acquire mutex" in logs
+        // 2. Check "[DATETIME] State:" periodic log (every 30s) to see if data is stale
+        // 3. Verify "[SK] navigation.datetime = ..." appears in logs (data receiving)
+        // 4. Check for "[DATETIME] Parse failed" (malformed timestamps)
+        // ====================================================================
         // Periodic debug log for datetime state - helps diagnose time freeze issues
-        // If time freezes but this log shows updating values, the UI update is broken
-        // If this log shows stale values, the parsing/storage is broken
+#if DEBUG_INSTRUMENTS
         static unsigned long last_datetime_debug = 0;
         if (millis() - last_datetime_debug > 30000) {  // Every 30 seconds
             Serial.printf("[DATETIME] State: valid=%s, time='%s', date='%s'\n",
-                          _instrument_data.datetime_valid ? "true" : "false",
-                          _instrument_data.time_string,
-                          _instrument_data.date_string);
+                          datetime_valid ? "true" : "false",
+                          time_string,
+                          date_string);
             last_datetime_debug = millis();
         }
+#endif
         
-        if (_instrument_data.datetime_valid) {
+        if (datetime_valid) {
             // Get widget pointers via getters (abstraction for EEZ compatibility)
-            extern lv_obj_t* get_widget_ui_time(void);
-            extern lv_obj_t* get_widget_ui_date(void);
-            
             lv_obj_t* time_widget = get_widget_ui_time();
             lv_obj_t* date_widget = get_widget_ui_date();
             
             // Update time label (format: "HH:MM" in BST)
             if (time_widget != nullptr) {
-                lv_label_set_text(time_widget, _instrument_data.time_string);
+                lv_label_set_text(time_widget, time_string);
             } else {
                 // Log only once to avoid spam - this indicates EEZ UI config issue
                 static bool logged_time_null = false;
@@ -252,7 +282,7 @@ void instrumentDataUpdateUI() {
             }
             // Update date label (format: "Ddd DD:MM:YY" in BST)
             if (date_widget != nullptr) {
-                lv_label_set_text(date_widget, _instrument_data.date_string);
+                lv_label_set_text(date_widget, date_string);
             } else {
                 static bool logged_date_null = false;
                 if (!logged_date_null) {
@@ -261,81 +291,67 @@ void instrumentDataUpdateUI() {
                 }
             }
         }
-        xSemaphoreGive(_data_mutex);
+        
+        // ====================================================================
+        // Update voltage scale with battery voltage
+        // ====================================================================
+        if (electrical_valid) {
+#if DEBUG_INSTRUMENTS
+            static unsigned long last_volts_log = 0;
+            if (millis() - last_volts_log > 5000) {
+                Serial.printf("[INSTRUMENTS] Updating volts scale: %.2fV\n", battery_voltage);
+                last_volts_log = millis();
+            }
+#endif
+            update_volts_scale(battery_voltage);
+        }
+        
+        // ====================================================================
+        // Update Wind Display (using new custom wind widget)
+        // ====================================================================
+        bool ui_changed = false;
+        if (wind_valid) {
+            lv_obj_t* wind_widget = get_wind_widget();
+            
+            if (wind_widget != nullptr) {
+                // Update wind widget with current data
+                wind_widget_set_awa(wind_widget, awa_degrees);
+                wind_widget_set_twd(wind_widget, twd_degrees);
+                wind_widget_set_aws(wind_widget, aws_knots);
+                wind_widget_set_tws(wind_widget, tws_knots);
+                ui_changed = true;
+            }
+        }
+        
+        // ====================================================================
+        // Extended Display (Depth, COG, Heading, SOG)
+        // ====================================================================
+        // NOTE: These are now handled by the metadata binding system
+        // (signalkBindingUpdateAllWidgets) when EEZ widgets are created.
+        // SOG was previously written manually here, but the binding system
+        // already handles it correctly, so the manual write has been removed.
+        // Add widgets in EEZ Studio and update widget_getters.cpp to bind them.
+        
+        // Log periodically (every 5 seconds)
+#if DEBUG_INSTRUMENTS
+        unsigned long now = millis();
+        if (ui_changed && now - _last_ui_update > 5000) {
+            _last_ui_update = now;
+            Serial.printf("[INSTRUMENTS] AWS: %.1f kt, AWA: %.0f°, SOG: %.1f kt, COG: %.0f°, HDG: %.0f°, Depth: %.1f m\n",
+                aws_knots, 
+                awa_degrees,
+                sog_knots,
+                cog_degrees,
+                heading_degrees,
+                depth_meters);
+        }
+#endif
     } else {
         // Mutex timeout during UI update - log this
         static unsigned long last_ui_mutex_error = 0;
         if (millis() - last_ui_mutex_error > 5000) {
             Serial.println("[DATETIME] ERROR: UI mutex timeout - time display may be stale!");
             last_ui_mutex_error = millis();
-        }
-    }
-    
-    // Update voltage scale with battery voltage
-    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        if (_instrument_data.electrical_valid) {
-            static unsigned long last_volts_log = 0;
-            if (millis() - last_volts_log > 5000) {
-                Serial.printf("[INSTRUMENTS] Updating volts scale: %.2fV\n", _instrument_data.battery_voltage);
-                last_volts_log = millis();
-            }
-            update_volts_scale(_instrument_data.battery_voltage);
-        }
-        xSemaphoreGive(_data_mutex);
-    }
-    
-    if (xSemaphoreTake(_data_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        const int16_t marker_size = 2;  // Width of wind direction marker on scale
-        bool ui_changed = false;
-        
-        // ====================================================================
-        // Update Wind Display (using new custom wind widget)
-        // ====================================================================
-        if (_instrument_data.wind_valid) {
-            lv_obj_t* wind_widget = get_wind_widget();
-            
-            if (wind_widget != nullptr) {
-                // Update wind widget with current data
-                wind_widget_set_awa(wind_widget, _instrument_data.awa_degrees);
-                wind_widget_set_twd(wind_widget, _instrument_data.twd_degrees);
-                wind_widget_set_aws(wind_widget, _instrument_data.aws_knots);
-                wind_widget_set_tws(wind_widget, _instrument_data.tws_knots);
-                ui_changed = true;
-            }
-        }
-        
-        // ====================================================================
-        // Update Navigation Display (SOG)
-        // ====================================================================
-        if (_instrument_data.nav_valid) {
-            if (objects.ui_sog != nullptr) {
-                char sog_str[8];
-                snprintf(sog_str, sizeof(sog_str), "%4.1f", _instrument_data.sog_knots);
-                lv_label_set_text(objects.ui_sog, sog_str);
-                ui_changed = true;
-            }
-        }
-        
-        // ====================================================================
-        // Extended Display (Depth, COG, Heading)
-        // ====================================================================
-        // NOTE: These are now handled by the metadata binding system
-        // (signalkBindingUpdateAllWidgets) when EEZ widgets are created.
-        // Add widgets in EEZ Studio and update widget_getters.cpp to bind them.
-        
-        xSemaphoreGive(_data_mutex);
-        
-        // Log periodically (every 5 seconds)
-        unsigned long now = millis();
-        if (ui_changed && now - _last_ui_update > 5000) {
-            _last_ui_update = now;
-            Serial.printf("[INSTRUMENTS] AWS: %.1f kt, AWA: %.0f°, SOG: %.1f kt, COG: %.0f°, HDG: %.0f°, Depth: %.1f m\n",
-                _instrument_data.aws_knots, 
-                _instrument_data.awa_degrees,
-                _instrument_data.sog_knots,
-                _instrument_data.cog_degrees,
-                _instrument_data.heading_degrees,
-                _instrument_data.depth_meters);
         }
     }
 }
