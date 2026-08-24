@@ -1,0 +1,24 @@
+{
+  "configuration": {
+    "speedPath": "navigation.speedOverGround",
+    "windSpeedPath": "environment.wind.speedTrue",
+    "averagingPeriod": 20,
+    "windDeltas": {
+      "maxWindDeltaPath": "environment.wind.speedMax",
+      "maxWindOverPeriodDeltaPath": "environment.wind.speedPeriodMax",
+      "avgWindDeltaPath": "environment.wind.speedAverage",
+      "avgPeriodWindDeltaPath": "environment.wind.speedPeriodAverage",
+      "maxAvgPeriodWindDeltaPath": "environment.wind.speedMaxPeriodAverage"
+    },
+    "speedDeltas": {
+      "maxSpeedDeltaPath": "navigation.speedMax",
+      "maxSpeedOverPeriodDeltaPath": "navigation.speedPeriodMax",
+      "avgSpeedDeltaPath": "navigation.speedAverage",
+      "avgPeriodSpeedDeltaPath": "navigation.speedPeriodAverage",
+      "maxAvgPeriodSpeedDeltaPath": "navigation.speedMaxPeriodAverage"
+    },
+    "avgWindDeltaPath": "environment.wind.speedAverage"
+  },
+  "enabled": true,
+  "enableDebug": false
+}

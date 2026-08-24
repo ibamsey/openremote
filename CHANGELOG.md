@@ -5,6 +5,21 @@ All notable changes to OpenRemote will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- [OpenPlotter True Wind Setup](docs/openplotter_true_wind_setup.md) — Derived Data plugin config, sksim testing, source-priority notes, ESP bindings
+- SignalK subscription and binding for `environment.wind.speedOverGround` (TWS from `groundWind` calculator)
+
+### Changed
+- README instruments table documents TWS paths (`speedOverGround` or `speedTrue`)
+- SignalK dataflow and phase docs updated for OpenPlotter true-wind paths
+- [OpenPlotter SOG Statistics](docs/openplotter_sog_statistics.md) documents MAX/AVG paths and plugin setup
+
+### Fixed
+- SOG MAX/AVG stuck at 0 — bindings pointed at non-existent `navigation.speedMax` / `speedAverage`; now use `navigation.speedPeriodMax` / `speedPeriodAverage` from `signalk-speed-wind-averaging`
+- OpenCPN oeSENC charts blank since Friday power loss — root cause: OpenCPN's startup chart-database rebuild runs before plugins load, so a rebuild with an empty `chartlist.dat` indexes zero `*.oesu` charts and then fingerprint-stamps the chart directory so later scans report "No change detected". Recovered by fixing the plugin config (unquoted `installedChartListData`, no bogus `installedKeyFileData`), stripping the `ChartDir1` fingerprint, and running the scan from the running GUI (Options → Charts → Chart Files → Scan Charts and Update Database). o-charts plugin also upgraded 1.2.13 → 2.2.1 to clear shop "error code 5". See `openplotter/README.md`.
+
 ## [0.7.1] - 2026-02-06
 
 ### Added

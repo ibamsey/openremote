@@ -171,12 +171,14 @@ pio device monitor -b 115200
 
 The Raspberry Pi (OpenPlotter) runs the AP on a USB WiFi adapter (`wlan1`). It is also connected to the home network via built-in WiFi (`wlan0`).
 
-**Use `openplotter.local` (mDNS) for SSH — do NOT hardcode IPs, they change.**
+**Use `openplotter.local` (mDNS) for SSH when on the home LAN — do NOT hardcode IPs in project code, they change.** On the hotspot, the Pi is always `10.42.0.1`.
 
 | Dev machine on | SSH command |
 |----------------|-------------|
-| Home network | `ssh pi@openplotter.local` |
+| Home network | `ssh pi@openplotter.local` (or LAN IP, e.g. `ssh pi@10.0.2.106`) |
 | `OpenPlotter` hotspot | `ssh pi@10.42.0.1` |
+
+SignalK Derived Data / true wind config: [OpenPlotter True Wind Setup](docs/openplotter_true_wind_setup.md)
 
 ### Useful AP diagnostic commands (run on Pi via SSH)
 
@@ -208,6 +210,14 @@ When the ESP32 reboots (firmware upload, power cycle), it doesn't send a deauthe
 ssh -T -o StrictHostKeyChecking=no pi@openplotter.local "sudo wpa_cli -i wlan1 deauthenticate D8:3B:DA:42:7D:64"
 ```
 
+### OpenCPN config/chart loss after unclean power-off
+
+Unclean power-off while OpenCPN runs can corrupt `opencpn.conf` and empty `chartlist.dat`, after which OpenCPN's pre-plugin startup rebuild produces an empty chart database that self-perpetuates (charts blank). Defenses are in place:
+
+- **Boot-time auto-heal + daily snapshots on the Pi**: `/home/pi/opencpn-autoheal.sh` (source: `openplotter/opencpn-autoheal.sh`), cron `@reboot` + daily 03:15. Check with `ssh pi@openplotter.local "/home/pi/opencpn-autoheal.sh status"`.
+- **Licensed chart backup on this host**: `openplotter/charts-backup/pi-charts-*.tar` (1.2 GB, git-ignored, possibly irreplaceable — the chart set is expired and may not be re-downloadable).
+- **Full root cause, recovery procedure, and restore commands**: [openplotter/README.md](openplotter/README.md) — sections "OpenCPN, oeSENC charts, and serial ports", "Chart files backup", and "Automatic snapshots and boot-time auto-heal".
+
 ---
 
 ## Project Structure
@@ -228,7 +238,9 @@ ssh -T -o StrictHostKeyChecking=no pi@openplotter.local "sudo wpa_cli -i wlan1 d
 - [WiFi Client Guide](docs/wifi_client_guide.md) - WiFi configuration, connection strategy, troubleshooting
 - [ADR-001: WiFi Connection Strategy](docs/adr/001-wifi-connection-strategy.md) - Design decisions
 - [RTL8811AU Driver Guide](docs/rtl8811au_driver_guide.md) - USB WiFi adapter driver for Pi
-- [OpenPlotter Scripts](openplotter/README.md) - AP configuration and driver scripts
+- [OpenPlotter Scripts](openplotter/README.md) - AP configuration, driver scripts, OpenCPN chart recovery, backups, auto-heal
+- [OpenPlotter True Wind Setup](docs/openplotter_true_wind_setup.md) - Derived Data plugin, TWD/TWS paths, sksim testing
+- [OpenPlotter SOG Statistics](docs/openplotter_sog_statistics.md) - SOG MAX/AVG, speed-wind-averaging plugin
 - [Widget Binding Guide](docs/eez_widget_binding_guide.md) - Adding SignalK widgets
 - [ADR-002: SignalK Metadata Binding](docs/adr/002-signalk-metadata-binding.md)
 - [ADR-003: GPIO Button Handling](docs/adr/003-gpio-interrupt-button-handling.md)

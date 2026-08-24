@@ -24,6 +24,12 @@
 *.phase*_backup
 *.phase*_working
 
+# Licensed oeSENC chart backup (1.2 GB tarball + licence keys) - local only, never commit
+openplotter/charts-backup/
+
+# Scratch screenshots from remote GUI debugging
+openplotter/tmp-screen.png
+
 # OS files
 .DS_Store
 Thumbs.db
