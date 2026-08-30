@@ -1,0 +1,27 @@
+MM-trial STALL 20260830-140013 uptime=143s signalk=active mm=inactive
+MWV 26884 -> 26886 (delta 2) API=OK
+stty speed: 4800
+icount t0: rx=23966 frame=0 overrun=0 brk=0
+icount t3: rx=24741 frame=0 overrun=0 brk=0
+COMMAND PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
+node    694   pi   31uW  CHR 204,68      0t0  133 /dev/ttyAMA4
+Aug 30 13:58:34 openplotter signalk-server[694]: 2026-08-30T12:58:34.183Z signalk:streams:logging logging to /home/pi/.signalk/skserver-raw_%Y-%m-%dT%H.log
+Aug 30 13:58:34 openplotter signalk-server[694]: 2026-08-30T12:58:34.549Z signalk:streams:logging Checking for old log files
+Aug 30 13:58:34 openplotter signalk-server[694]: 2026-08-30T12:58:34.552Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:34 openplotter signalk-server[694]: 2026-08-30T12:58:34.618Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:34 openplotter signalk-server[694]: 2026-08-30T12:58:34.939Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:34 openplotter signalk-server[694]: 2026-08-30T12:58:34.982Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:34 openplotter signalk-server[694]: 2026-08-30T12:58:34.984Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:35 openplotter signalk-server[694]: 2026-08-30T12:58:35.032Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:35 openplotter signalk-server[694]: 2026-08-30T12:58:35.078Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:35 openplotter signalk-server[694]: 2026-08-30T12:58:35.178Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:35 openplotter signalk-server[694]: 2026-08-30T12:58:35.278Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:35 openplotter signalk-server[694]: 2026-08-30T12:58:35.373Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:35 openplotter signalk-server[694]: 2026-08-30T12:58:35.479Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:35 openplotter signalk-server[694]: 2026-08-30T12:58:35.575Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:35 openplotter signalk-server[694]: 2026-08-30T12:58:35.674Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:35 openplotter signalk-server[694]: 2026-08-30T12:58:35.779Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:37 openplotter signalk-server[694]: 2026-08-30T12:58:37.473Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:37 openplotter signalk-server[694]: 2026-08-30T12:58:37.573Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:37 openplotter signalk-server[694]: 2026-08-30T12:58:37.673Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid
+Aug 30 13:58:37 openplotter signalk-server[694]: 2026-08-30T12:58:37.773Z signalk:streams:nmea0183-signalk Error: Sentence "$WIMWV,247,R,5.9,N,A*3C" is invalid

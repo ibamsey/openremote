@@ -1,0 +1,46 @@
+Aug 30 12:52:15 openplotter systemd[1]: Started signalk.service.
+Aug 30 12:52:36 openplotter signalk-server[699]: The installed version of node (v20.20.2) is different than the recommended version (24). See https://github.com/SignalK/signalk-server/wiki/Installing-and-Updating-Node.js for more information how to upgrade.
+Aug 30 12:52:50 openplotter signalk-server[699]: (node:699) ExperimentalWarning: WASI is an experimental feature and might change at any time
+Aug 30 12:52:50 openplotter signalk-server[699]: (Use `node --trace-warnings ...` to show where the warning was created)
+Aug 30 12:52:53 openplotter signalk-server[699]: @mxtommy/kip:[KIP][RUNTIME] node:sqlite unavailable. node:sqlite requires Node 22.5.0+
+Aug 30 12:52:54 openplotter signalk-server[699]: signalk-server running at 0.0.0.0:[object Object]
+Aug 30 12:52:54 openplotter signalk-server[699]: Found BMx280 chip ID 0x58 on bus i2c-1, address 0x76
+Aug 30 12:52:54 openplotter signalk-server[699]: BME280 initialization succeeded
+Aug 30 12:52:54 openplotter signalk-server[699]: GET /signalk/v1/api/self 200 29.068 ms - 67
+Aug 30 12:52:54 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self 200 60.463 ms - -
+Aug 30 12:52:54 openplotter sudo[3389]:       pi : PWD=/home/pi/.signalk ; USER=root ; COMMAND=/usr/bin/date -u -s '2026-08-30 11:52:54'
+Aug 30 12:52:54 openplotter sudo[3388]:       pi : PWD=/home/pi/.signalk ; USER=root ; COMMAND=/usr/bin/date
+Aug 30 12:52:54 openplotter sudo[3388]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+Aug 30 12:52:54 openplotter sudo[3389]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+Aug 30 12:52:54 openplotter sudo[3388]: pam_unix(sudo:session): session closed for user root
+Aug 30 12:52:54 openplotter sudo[3389]: pam_unix(sudo:session): session closed for user root
+Aug 30 12:52:54 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self 200 3.439 ms - -
+Aug 30 12:52:54 openplotter signalk-server[699]: A new version (2.31.1) of the server is available
+Aug 30 12:52:54 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self 200 4.903 ms - -
+Aug 30 12:53:00 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/navigation/position 200 3.000 ms - 437
+Aug 30 12:53:00 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/navigation/speedOverGround 200 3.228 ms - 253
+Aug 30 12:53:00 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/environment/wind/speedApparent 404 15.731 ms - 197
+Aug 30 12:53:00 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/environment/wind/angleApparent 404 10.813 ms - 197
+Aug 30 12:53:01 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/navigation/position 200 3.124 ms - 437
+Aug 30 12:53:01 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/navigation/speedOverGround 200 4.744 ms - 253
+Aug 30 12:53:01 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/environment/wind/speedApparent 404 3.350 ms - 197
+Aug 30 12:53:01 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/environment/wind/angleApparent 404 3.178 ms - 197
+Aug 30 12:54:05 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/navigation/position 200 5.198 ms - 437
+Aug 30 12:54:05 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/navigation/speedOverGround 200 7.311 ms - 253
+Aug 30 12:54:05 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/environment/wind/speedApparent 404 5.593 ms - 197
+Aug 30 12:54:05 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/environment/wind/angleApparent 404 6.272 ms - 197
+Aug 30 12:54:12 openplotter sudo[4952]:       pi : PWD=/home/pi/.signalk ; USER=root ; COMMAND=/usr/bin/date
+Aug 30 12:54:12 openplotter sudo[4953]:       pi : PWD=/home/pi/.signalk ; USER=root ; COMMAND=/usr/bin/date -u -s '2026-08-30 11:54:12'
+Aug 30 12:54:12 openplotter sudo[4952]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+Aug 30 12:54:12 openplotter sudo[4953]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+Aug 30 12:54:12 openplotter sudo[4952]: pam_unix(sudo:session): session closed for user root
+Aug 30 12:54:12 openplotter sudo[4953]: pam_unix(sudo:session): session closed for user root
+Aug 30 12:54:20 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/navigation/position 200 2.839 ms - 437
+Aug 30 12:54:20 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/navigation/speedOverGround 200 2.641 ms - 253
+Aug 30 12:54:20 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/environment/wind/speedApparent 404 2.686 ms - 197
+Aug 30 12:54:20 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/environment/wind/angleApparent 404 2.440 ms - 197
+Aug 30 12:54:20 openplotter signalk-server[699]: GET /signalk/v1/api/vessels/self/environment/wind/speedApparent 404 3.996 ms - 197
+Aug 30 12:54:20 openplotter systemd[1]: Stopping signalk.service...
+Aug 30 12:54:20 openplotter systemd[1]: signalk.service: Deactivated successfully.
+Aug 30 12:54:20 openplotter systemd[1]: Stopped signalk.service.
+Aug 30 12:54:20 openplotter systemd[1]: signalk.service: Consumed 28.814s CPU time.

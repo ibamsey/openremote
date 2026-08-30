@@ -1,0 +1,30 @@
+MM-trial STALL 20260830-142205 uptime=811s signalk=active mm=inactive
+MWV 1827 -> 1827 (delta 0) API=404
+=== stty -a ===
+speed 4800 baud; rows 0; columns 0; line = 0;
+intr = ^C; quit = ^\; erase = ^?; kill = ^U; eof = ^D; eol = <undef>;
+eol2 = <undef>; swtch = <undef>; start = ^Q; stop = ^S; susp = ^Z; rprnt = ^R;
+werase = ^W; lnext = ^V; discard = ^O; min = 1; time = 0;
+-parenb -parodd -cmspar cs8 hupcl -cstopb cread clocal -crtscts
+-ignbrk -brkint ignpar -parmrk -inpck -istrip -inlcr -igncr -icrnl -ixon -ixoff
+-iuclc -ixany -imaxbel -iutf8
+-opost -olcuc -ocrnl -onlcr -onocr -onlret -ofill -ofdel nl0 cr0 tab0 bs0 vt0 ff0
+-isig -icanon -iexten -echo -echoe -echok -echonl -noflsh -xcase -tostop -echoprt
+-echoctl -echoke -flusho -extproc
+=== icount t0: rx=336869 frame=186891 overrun=0 brk=255
+=== icount t3: rx=338248 frame=187654 overrun=0 brk=256
+=== raw 2s read via fresh open (does reopen fix it?) ===
+0000000   ` 206   ~   f 030   f 230   ~   f 236   f   x 030   x 006 036
+0000020   x 030 236 030 230 006 206   f 030 206   ~ 030 236 030 230 340
+0000040 206 006 230 230 206 036 030   ` 346 200 230 200   ` 206   ~   f
+0000060 030   f 230   ~   f 236   f   x 030   x 006 036   x 030 236 030
+0000100 230 006 206   f 030 206   ~ 030 236 030 230 340 206 006 230 230
+0000120 206 036 030   ` 346 200 230 200   ` 206   ~   f 030   f 230   ~
+0000140   f 236   f   x 030   x 006 036   x 030 236 030 230 006 206   f
+0000160 030 206 200 030 236 030 230 340 206 006 230 230 206 036 030 340
+0000200 230 036 030 006 376   ` 206   ~   f 030   f 230   ~   f 236   f
+0000220   x 030   x 006 036   x 030 236 030 230 006 206   f 030 206 200
+=== icount after raw read: rx=339175 frame=188170 overrun=0 brk=257
+COMMAND PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
+node    699   pi   31uW  CHR 204,68      0t0  133 /dev/ttyAMA4
+Aug 30 14:09:18 openplotter signalk-server[699]: 2026-08-30T13:09:18.853Z signalk:streams:logging logging to /home/pi/.signalk/skserver-raw_%Y-%m-%dT%H.log

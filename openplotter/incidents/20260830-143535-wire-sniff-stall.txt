@@ -1,0 +1,49 @@
+=== wire sniff during stall 20260830-143535 ===
+2026-08-30T14:35:35+01:00
+ 14:35:35 up 27 min,  2 users,  load average: 1.62, 1.27, 1.09
+=== before stop ===
+active
+COMMAND PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
+node    699   pi   31uW  CHR 204,68      0t0  133 /dev/ttyAMA4
+none
+=== raw 5s read ===
+0000000   $   W   I   M   W   V   ,   2   4   8   ,   R   ,   5   .   9
+0000020   ,   N   ,   A   *   3   F  \r  \n   $   W   I   M   W   V   ,
+0000040   2   4   9   ,   R   ,   5   .   9   ,   N   ,   A   *   3   E
+0000060  \r  \n   $   W   I   M   W   V   ,   2   5   1   ,   R   ,   5
+0000100   .   9   ,   N   ,   A   *   3   7  \r  \n   $   W   I   M   W
+0000120   V   ,   2   5   1   ,   R   ,   5   .   9   ,   N   ,   A   *
+0000140   3   7  \r  \n   $   W   I   M   W   V   ,   2   5   1   ,   R
+0000160   ,   5   .   9   ,   N   ,   A   *   3   7  \r  \n   $   W   I
+0000200   M   W   V   ,   2   5   1   ,   R   ,   5   .   9   ,   N   ,
+0000220   A   *   3   7  \r  \n   $   W   I   M   W   V   ,   2   5   0
+0000240   ,   R   ,   5   .   9   ,   N   ,   A   *   3   6  \r  \n   $
+0000260   W   I   M   W   V   ,   2   4   9   ,   R   ,   5   .   9   ,
+0000300   N   ,   A   *   3   E  \r  \n   $   W   I   M   W   V   ,   2
+0000320   4   8   ,   R   ,   5   .   9   ,   N   ,   A   *   3   F  \r
+0000340  \n   $   W   I   M   W   V   ,   2   4   8   ,   R   ,   5   .
+0000360   9   ,   N   ,   A   *   3   F  \r  \n   $   W   I   M   W   V
+0000400   ,   2   4   7   ,   R   ,   5   .   9   ,   N   ,   A   *   3
+0000420   C  \r  \n   $   W   I   M   W   V   ,   2   4   7   ,   R   ,
+0000440   5   .   9   ,   N   ,   A   *   3   C  \r  \n   $   W   I   M
+0000460   W   V   ,   2   4   7   ,   R   ,   5   .   9   ,   N   ,   A
+0000500   *   3   C  \r  \n   $   W   I   M   W   V   ,   2   4   7   ,
+0000520   R   ,   5   .   9   ,   N   ,   A   *   3   C  \r  \n   $   W
+0000540   I   M   W   V   ,   2   4   7   ,   R   ,   5   .   9   ,   N
+0000560   ,   A   *   3   C  \r  \n   $   W   I   M   W   V   ,   2   4
+0000600   7   ,   R   ,   5   .   9   ,   N   ,   A   *   3   C  \r  \n
+=== MWV lines ===
+$WIMWV,248,R,5.9,N,A*3F
+$WIMWV,249,R,5.9,N,A*3E
+$WIMWV,251,R,5.9,N,A*37
+$WIMWV,251,R,5.9,N,A*37
+$WIMWV,251,R,5.9,N,A*37
+$WIMWV,251,R,5.9,N,A*37
+$WIMWV,250,R,5.9,N,A*36
+$WIMWV,249,R,5.9,N,A*3E
+$WIMWV,248,R,5.9,N,A*3F
+$WIMWV,248,R,5.9,N,A*3F
+=== byte count ===
+1250 /tmp/wire-sniff-raw.bin
+=== restarting signalk ===
+active

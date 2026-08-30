@@ -146,9 +146,27 @@ SignalK exposes one **active** value per path. If a real GPS provider keeps publ
 
 **Fix:** Disable unused GPS providers in **Server → Data Connections** while bench-testing, or ensure only one source updates `navigation.speedOverGround`.
 
+### `navigation.headingTrue` source priority (critical)
+
+Do **not** pin `navigation.headingTrue` to `gps-ais` / `gps` in `settings.json` → `sourcePriorities`. Those serial providers do not publish heading true; with `timeout: 0` on `gps-ais`, Derived Data never wins and **groundWind cannot run**.
+
+**Symptoms:** API 404 on `navigation/headingTrue`; TWD/TWS never appear even with GPS fix and pypilot IMU.
+
+**Fix on Pi:**
+
+```bash
+python3 /home/pi/fix-signalk-source-priorities.py
+sudo systemctl restart signalk.service
+python3 /home/pi/verify-true-wind.py
+```
+
+Repo reference: `openplotter/live-config/current/.../settings.json` should list source priorities for position/SOG/COG only — not `headingTrue`.
+
 ---
 
 ## Bench testing with sksim
+
+For **apparent wind only** (AWA/AWS from real NMEA `$WIMWV`), use the [NASA Wind Simulator](../nasa-wind-simulator/README.md) on `ttyOP_4` instead of sksim. sksim remains the source for **SOG and heading** when testing derived true wind.
 
 Install/enable the **sksim** plugin in SignalK App Store. It publishes:
 

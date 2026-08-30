@@ -7,6 +7,11 @@ This document provides an index to all project documentation.
 | Document | Purpose |
 |----------|---------|
 | [README.md](../README.md) | Project introduction and quick start |
+| [OpenPlotter True Wind Setup](openplotter_true_wind_setup.md) | Derived Data plugin, TWD/TWS paths, sksim testing |
+| [NASA Wind Simulator](../nasa-wind-simulator/README.md) | Bench MWV emulator, wind debug protocol, fixtures from boat logs |
+| [Wind post-boot ingest stall](wind_post_boot_ingest_stall.md) | RCA + `PRESERIALCOMMAND` fix for intermittent wind after Pi reboot |
+| [Wind Health Monitoring](wind_health_monitoring.md) | Boot audit, runtime monitor, diagnosis playbook |
+| [OpenPlotter SOG Statistics](openplotter_sog_statistics.md) | SOG MAX/AVG, speed-wind-averaging plugin paths |
 | [Coding Standards](coding_standards.md) | Code style, file headers, and conventions |
 | [config.h](../include/config.h) | Configuration reference |
 | [WiFi Client Guide](wifi_client_guide.md) | ESP32 WiFi configuration and troubleshooting |
@@ -83,6 +88,21 @@ Helper scripts for OpenPlotter WiFi configuration:
 - Boot configuration scripts
 - Driver installation and management
 - WiFi debugging tools
+
+### [True Wind Setup](openplotter_true_wind_setup.md)
+
+SignalK Derived Data plugin configuration for TWD/TWS:
+- `groundWind` calculator (GPS SOG + IMU heading + apparent wind)
+- sksim bench testing and source-priority pitfalls
+- ESP32 bindings for `environment.wind.speedOverGround`
+- Plugin admin UI and troubleshooting
+
+### [SOG Statistics Setup](openplotter_sog_statistics.md)
+
+SignalK speed-wind-averaging plugin for SOG MAX/AVG:
+- `navigation.speedPeriodMax` and `navigation.speedPeriodAverage` paths
+- Why `navigation.speedMax` / `speedAverage` do not work on this server
+- 20-second averaging period and verification commands
 
 ---
 

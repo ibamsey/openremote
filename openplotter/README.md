@@ -4,7 +4,7 @@ These scripts are **not part of the standard OpenPlotter distribution**. They we
 
 ## Callout: required for new / rebuilt OpenPlotter installs
 
-If you reinstall OpenPlotter, replace the SD card, or recreate the hotspot, you must **copy these scripts onto the Pi** and run the config script again. OpenPlotter’s built-in hotspot helper does **not** set a WiFi channel, which can reintroduce ESP32 connection failures.
+If you reinstall OpenPlotter, replace the boot drive (Lexar NS100 SATA SSD), or recreate the hotspot, you must **copy these scripts onto the Pi** and run the config script again. OpenPlotter’s built-in hotspot helper does **not** set a WiFi channel, which can reintroduce ESP32 connection failures.
 
 Quick setup (connect your dev machine to the `OpenPlotter` hotspot first):
 
@@ -258,6 +258,23 @@ If `create_ap_interface.service` is enabled, disable it to prevent `wlan9` being
 sudo systemctl disable --now create_ap_interface.service
 ```
 
+## BMP280 / BME280 (barometric sensor)
+
+Pressure and cabin temperature come from a **BMP280 at I2C address `0x76`** (bus 1). Two paths can publish to SignalK:
+
+| Path | Service / plugin |
+|------|------------------|
+| OpenPlotter I2C | `openplotter-i2c-read.service` → `OpenPlotter.I2C.BMP280` |
+| SignalK plugin | `signalk-raspberry-pi-bme280` → `environment.inside.salon` |
+
+**If the SignalK plugin fails after a Node.js upgrade**, the `i2c-bus` native module must be rebuilt. **If init fails with `EIO`**, the address is probably wrong — this boat uses **`0x76`**, not `0x77`. Fix on the Pi:
+
+```bash
+bash ~/fix-signalk-bme280.sh
+```
+
+(Script in `openplotter/fix-signalk-bme280.sh` — copy to `/home/pi/` first.)
+
 ## True wind (SignalK Derived Data)
 
 True wind direction and speed are **not** computed on the ESP32. OpenPlotter runs SignalK with the **Derived Data** plugin (`signalk-derived-data`). For this project (GPS SOG + pypilot IMU, no paddle wheel), enable:
@@ -293,6 +310,66 @@ Do **not** bind to `navigation.speedMax` or `navigation.speedAverage` — those 
 **Full setup guide:** [OpenPlotter SOG Statistics](../docs/openplotter_sog_statistics.md)
 
 **Plugin config file on Pi:** `/home/pi/.signalk/plugin-config-data/signalk-speed-wind-averaging.json`
+
+## No RTC, clock, and log interpretation
+
+This Pi has **no battery-backed real-time clock** (`timedatectl` shows `RTC time: n/a`). After power-on the system clock is wrong until something sets it.
+
+| When | Typical clock source | Can you trust log dates? |
+|------|----------------------|---------------------------|
+| At home on internet | NTP (`System clock synchronized: yes`) | **Yes** — filenames like `skserver-raw_2026-08-27T17.log` match reality |
+| On the boat, no internet | Wrong at boot; may jump later | **No** — same voyage may produce `2080-*.log` files |
+| After unclean power-off | Often nonsense until corrected | **No** |
+
+The SignalK **`set-system-time`** plugin is enabled with `preferNetworkTime: true` (`plugin-config-data/set-system-time.json`). NTP wins when online. GPS RMC *may* set time on the boat when there is a fix and no network — treat that as possible but unverified.
+
+**Do not use** these for off-boat forensics:
+
+- Raw log **filenames** (`skserver-raw_2080-01-12T07.log` is a misdated session, not the year 2080)
+- **`last reboot`** wall-clock times (recorded before NTP corrects the clock)
+- Journal **wall-clock gaps** (e.g. an apparent “2 h SignalK delay” was a clock jump; monotonic time shows SignalK ready in ~45 s on cold boot)
+
+**Do use:**
+
+- **`journalctl -b 0 -o short-monotonic`** — seconds since kernel start; reliable within one boot
+- **MWV counts inside a file** — healthy NASA wind ≈ **30k+ `$WIMWV` sentences per hour**; a few hundred or zero in a long session means the feed failed
+- **SignalK API** — `curl -s http://localhost:3000/signalk/v1/api/vessels/self/environment/wind/speedApparent` should return a value, not 404, when wind is working
+
+### Boot order and timing (auto-started services)
+
+From power-on, the marine stack starts roughly as:
+
+| Monotonic time | Service / event |
+|----------------|-----------------|
+| ~13 s | `pypilot_boatimu` — IMU ready |
+| ~16 s | `openplotter-i2c-read`, `openplotter-pypilot-read` |
+| ~44 s | **`signalk.service`** — serial providers (wind on `ttyOP_4`) and HTTP `:3000` |
+| ~3 min | WiFi AP `10.42.0.1` on `wlan1` (`openplotter-boot.service` after NetworkManager) |
+
+**Not auto-started:** OpenCPN (`autostart = 0` in `openplotter.conf`). **Cron `@reboot`:** `opencpn-autoheal.sh boot` (config check only).
+
+The ESP32 display needs the AP (~3 min) plus reconnect time; wind on the Pi itself should be available ~1 min after power-on if the instrument is powered.
+
+### Debugging apparent wind (without garbling the serial port)
+
+Garbled output from `cat /dev/ttyOP_4` or minicom **while SignalK is running** is normal — Linux serial ports are exclusive. That is not evidence of bad wiring.
+
+**Do not open the wind port in a terminal while SignalK is running.** Instead:
+
+| Bench testing without the instrument | Use the [NASA Wind Simulator](../nasa-wind-simulator/README.md) (ESP32 `$WIMWV` @ 4800 on `ttyOP_4`) and [debug protocol](../nasa-wind-simulator/docs/debug-protocol.md). Documented problem: [post-boot ingest stall](../docs/wind_post_boot_ingest_stall.md). Fixture sentences were captured from these logs:
+
+```bash
+# What SignalK actually received (works even when the clock is wrong)
+grep -c MWV /home/pi/.signalk/skserver-raw_*.log | tail -5
+
+# Who owns the port (expect one node PID)
+sudo lsof /dev/ttyAMA4
+
+# Live SignalK path
+curl -s http://localhost:3000/signalk/v1/api/vessels/self/environment/wind/speedApparent
+```
+
+If MWV count is rising but the API is 404, restart SignalK: `sudo systemctl restart signalk`. If MWV count stays near zero with only SignalK on the port, the problem is upstream of SignalK (instrument power, cable, or unit).
 
 ## OpenCPN, oeSENC charts, and serial ports
 
@@ -336,6 +413,8 @@ Do **not** add an `installedKeyFileData=` line (unknown format; key files `Chart
 
 ## Shutdown procedure (avoid config corruption)
 
+**Hardware:** this OpenPlotter Pi boots from a **Lexar NS100** 2.5" SATA SSD (not SD card). That avoids SD wear and most filesystem-level corruption, but it does **not** prevent application config loss: OpenCPN rewrites `opencpn.conf` on exit and when Options closes, and the NS100 has no power-loss-protection capacitors — kill power mid-write and you get exactly the Friday failure (truncated config → empty chart database). The auto-heal script below catches that at next boot.
+
 OpenCPN saves settings on exit. Unclean power-off can corrupt `opencpn.conf` and chart plugin state.
 
 1. Close OpenCPN completely (wait until it has exited).
@@ -347,6 +426,90 @@ On-Pi config backup before changes:
 ```bash
 ~/opencpn-backup.sh
 ```
+
+## Repository layout
+
+This repo (**OpenRemote**) is primarily an ESP32-S3 e-ink instrument firmware project. OpenPlotter/Pi tooling lives under `openplotter/` so boat-side config, recovery scripts, and dev-machine backups stay in one place.
+
+```
+openremote/                          # repo root (PlatformIO / ESP32 firmware)
+├── AGENTS.md                        # agent entry point — points here for Pi/chart recovery
+├── instrument.eez-project           # EEZ Studio UI source
+├── include/                         # ESP32 headers (config.h, bindings, WiFi, etc.)
+├── src/
+│   ├── main.cpp                     # firmware entry
+│   ├── ui/                          # EEZ-generated — DO NOT EDIT
+│   ├── user/                        # custom UI + SignalK bindings — safe to edit
+│   ├── signalk/                     # WebSocket client
+│   ├── wifi/                        # WiFi manager
+│   └── display/                     # e-ink display driver
+├── docs/                            # architecture, ADRs, OpenPlotter setup guides
+├── tools/                           # dev helpers (WiFi test monitors)
+└── openplotter/                     # Pi scripts + config mirrors (see below)
+```
+
+### `openplotter/` — scripts, config sync, chart backup
+
+```
+openplotter/
+├── README.md                        # full Pi/OpenCPN/SignalK documentation (this file)
+│
+├── *.sh, *.py, sync-config.ps1      # deployable scripts (copy to Pi as ~/scriptname)
+│   ├── esp32-ap-*.sh                # WiFi hotspot for ESP32
+│   ├── rtl8811au-*.sh               # USB WiFi adapter driver
+│   ├── openplotter-boot.sh          # boot: AP + STA
+│   ├── opencpn-autoheal.sh          # → /home/pi/opencpn-autoheal.sh on Pi
+│   ├── opencpn-backup.sh            # manual on-Pi backup
+│   ├── fix-opencpn-ocharts-auth.py  # restore shop creds + chart flags
+│   ├── restore-opencpn-config.py    # SignalK-only connections
+│   ├── upgrade-o-charts-plugin.sh   # o-charts plugin upgrade
+│   └── sync-config.ps1              # pull Pi config into live-config/ (Windows)
+│
+├── live-config/                     # git-tracked read-only mirror from Pi
+│   ├── current/                     # latest sync — "known good" reference
+│   │   ├── SYNC_INFO.txt
+│   │   └── home/pi/
+│   │       ├── .opencpn/opencpn.conf
+│   │       ├── .opencpn/chartlist.dat      # only if healthy (>64 B)
+│   │       ├── .openplotter/openplotter.conf
+│   │       └── .signalk/settings.json
+│   │           └── plugin-config-data/*.json
+│   └── snapshots/<YYYYMMDD-HHMMSS>/ # point-in-time copies (same tree as current/)
+│
+└── charts-backup/                   # LOCAL ONLY — git-ignored (~1.2 GB)
+    ├── pi-charts-YYYYMMDD.tar       # full /home/pi/Charts tarball
+    ├── ChartList.XML                # licence key (visibility copy)
+    └── oeuSENC-UK-Frygga.XML        # licence key (visibility copy)
+```
+
+### Three backup tiers (what lives where)
+
+| Tier | Location | In git? | Contents | Purpose |
+|------|----------|---------|----------|---------|
+| **1. Config sync** | `openplotter/live-config/` | Yes | OpenCPN, SignalK, OpenPlotter conf (+ healthy chartlist.dat) | Versioned reference; restore config text files |
+| **2. Chart archive** | `openplotter/charts-backup/` | No (`.gitignore`) | Full oeSENC chart set + licence XMLs | Irreplaceable if shop download expired |
+| **3. Pi auto-heal** | `/home/pi/opencpn-backups/auto/` on Pi | No | Rolling snapshots of `opencpn.conf` + `chartlist.dat` | Boot-time restore after power-loss corruption |
+
+Tier 1: run `sync-config.ps1` from Windows (read-only SSH pull).  
+Tier 2: refresh manually when charts change (tar over SSH — use `cmd /c` redirect on Windows, not PowerShell `>`).  
+Tier 3: automatic on the Pi via cron (`opencpn-autoheal.sh`).
+
+### Pi paths (live system — not in repo)
+
+```
+/home/pi/
+├── Charts/oeuSENC-UK/               # licensed oeSENC charts (~806 .oesu files)
+├── .opencpn/opencpn.conf            # OpenCPN settings (fragile on unclean power-off)
+├── .opencpn/chartlist.dat           # chart index (~556 KB when healthy; 42 B = broken)
+├── .signalk/                        # SignalK server config
+├── .openplotter/openplotter.conf    # OpenPlotter app settings
+├── opencpn-autoheal.sh              # copied from repo; cron @reboot + daily snapshot
+└── opencpn-backups/
+    ├── auto/<timestamp>/            # tier 3 rolling snapshots (keep 14)
+    └── autoheal.log
+```
+
+Boot storage: **Lexar NS100** SATA SSD.
 
 ## Chart files backup (local-only, NOT in git)
 
@@ -399,6 +562,48 @@ ssh pi@openplotter.local "/home/pi/opencpn-autoheal.sh status; crontab -l"
 ```
 
 Tested 2026-08-24: simulated corrupt config + empty chart database were both detected and restored from snapshot.
+
+## Wind health monitoring (NASA / ttyOP_4)
+
+Intermittent apparent-wind failures are logged automatically on the Pi: **boot audit** (port ownership timeline) + **runtime monitor** (GPS fresh but wind missing). Default is **log-only** — no serial port access, no automatic restarts or config changes.
+
+**Post-boot ingest stall (2026-08-30):** Root cause identified — SignalK serialport open sometimes leaves `ttyAMA4` without `4800 raw -echo` termios. **Fix:** `PRESERIALCOMMAND` via `preserial-rca.sh`. Full write-up: [Wind post-boot ingest stall](../docs/wind_post_boot_ingest_stall.md).
+
+**Operational guides:** [Wind Health Monitoring](../docs/wind_health_monitoring.md) (install/monitor), [True Wind Setup](../docs/openplotter_true_wind_setup.md).
+
+Quick install from repo root:
+
+```powershell
+# Wind ingest fix (required on new/rebuilt Pi with NASA wind on ttyOP_4)
+scp openplotter/preserial-rca.sh openplotter/install-rca-experiments.sh pi@openplotter.local:/home/pi/
+ssh pi@openplotter.local "sed -i 's/\r$//' /home/pi/preserial-rca.sh /home/pi/install-rca-experiments.sh && bash /home/pi/install-rca-experiments.sh"
+
+# Wind health logging (optional)
+scp openplotter/wind-boot-audit.sh openplotter/wind-health-monitor.py openplotter/install-wind-monitoring.sh openplotter/capture-wind-incident.sh openplotter/wire-sniff-wind.sh openplotter/enable-signalk-wind-debug.sh openplotter/restore-opencpn-config.py nasa-wind-simulator/scripts/wind-port-guard.py pi@openplotter.local:/home/pi/
+ssh pi@openplotter.local "bash /home/pi/install-wind-monitoring.sh"
+```
+
+Pi logs: `/home/pi/wind-health/boot-audit.log`, `monitor.log`, `alerts.log`. Status: `python3 /home/pi/wind-health-monitor.py status`.
+
+### True / apparent wind verification
+
+OpenPlotter computes **true** wind (TWD/TWS) via Derived Data `groundWind`; the ESP32 displays **apparent** from NMEA and **true** from derived paths. See [True Wind Setup](../docs/openplotter_true_wind_setup.md) and [True Wind Validation](../nasa-wind-simulator/docs/true-wind-validation.md).
+
+```bash
+# Config + API consistency (apparent needs emulator/instrument; true needs GPS + heading)
+python3 /home/pi/verify-true-wind.py
+
+# Apparent wind only (60s MWV rate test)
+bash /home/pi/verify-signalk-wind.sh
+```
+
+Pi fix scripts (run once after clone/deploy):
+
+```bash
+python3 /home/pi/fix-speed-wind-averaging.py      # windSpeedPath → speedOverGround
+python3 /home/pi/fix-signalk-source-priorities.py # unblock Derived headingTrue
+sudo systemctl restart signalk.service
+```
 
 ## Safe config backup to this repo (read-only)
 

@@ -242,5 +242,7 @@ Unclean power-off while OpenCPN runs can corrupt `opencpn.conf` and empty `chart
 - [OpenPlotter True Wind Setup](docs/openplotter_true_wind_setup.md) - Derived Data plugin, TWD/TWS paths, sksim testing
 - [OpenPlotter SOG Statistics](docs/openplotter_sog_statistics.md) - SOG MAX/AVG, speed-wind-averaging plugin
 - [Widget Binding Guide](docs/eez_widget_binding_guide.md) - Adding SignalK widgets
+- [Wind Health Monitoring](docs/wind_health_monitoring.md) - Boat-side wind/GPS logging, boot audit, diagnosis playbook
+- [Wind post-boot ingest stall](docs/wind_post_boot_ingest_stall.md) - Root cause + `PRESERIALCOMMAND` fix (2026-08-30 bench RCA)
 - [ADR-002: SignalK Metadata Binding](docs/adr/002-signalk-metadata-binding.md)
 - [ADR-003: GPIO Button Handling](docs/adr/003-gpio-interrupt-button-handling.md)

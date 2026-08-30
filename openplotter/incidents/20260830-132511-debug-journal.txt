@@ -1,0 +1,1 @@
+Aug 30 13:24:34 openplotter signalk-server[693]: 2026-08-30T12:24:34.994Z signalk:streams:logging logging to /home/pi/.signalk/skserver-raw_%Y-%m-%dT%H.log
